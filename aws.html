@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AWS Cheat Cards — Ivalin Ivanov</title>
+<title>AWS &amp; Terraform Cheat Cards — Ivalin Ivanov</title>
+<meta name="description" content="Scan references for AWS and Terraform: IAM, VPC, S3, remote state and locking, count vs for_each, lifecycle, drift and import, state refactors, multi-env layouts, ECR and ECS Fargate behind an ALB.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Serif&display=swap">
 <style>
   :root {
@@ -229,14 +230,16 @@
   <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
 
   <header>
-    <h1>AWS Cheat Cards</h1>
-    <p class="lede">Scan references for the lab account. Commands, tables, the gotcha, the docs path.
-      Region is <code>eu-west-1</code>, budget cap is $20/month.</p>
+    <h1>AWS &amp; Terraform Cheat Cards</h1>
+    <p class="lede">Scan references, not study notes. Commands, tables, the gotcha, the docs path.
+      Built from a $20/month lab account in <code>eu-west-1</code> — every resource here was created,
+      broken and destroyed by hand before it earned a line.</p>
   </header>
 
   <div class="rule">
-    <b>ASKED</b> — maps to numbered questions in the interview bank.
+    <b>ASKED</b> — the interview question this card answers.
     <span class="m">BILLS</span> — this card creates things that cost money; read the teardown before the build.
+    Cards 00&ndash;06 are the AWS primitives, 07&ndash;12 are Terraform, 13&ndash;14 are containers.
   </div>
 
   <nav class="index" aria-label="Cards">
@@ -247,6 +250,14 @@
     <a href="#sg">04 — Security groups &amp; NACLs</a>
     <a href="#s3">05 — S3</a>
     <a href="#cost">06 — Cost control</a>
+    <a href="#tfstate">07 — TF state &amp; backend</a>
+    <a href="#loops">08 — count · for_each</a>
+    <a href="#lifecycle">09 — lifecycle · depends_on</a>
+    <a href="#drift">10 — Drift &amp; import</a>
+    <a href="#stateops">11 — State ops</a>
+    <a href="#multienv">12 — Multi-env &amp; linting</a>
+    <a href="#ecr">13 — ECR</a>
+    <a href="#ecs">14 — ECS Fargate &amp; ALB</a>
   </nav>
 
   <article class="card" id="graph">
@@ -710,12 +721,513 @@ aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'</pr
     <div class="docs"><b>Docs:</b> Billing → Cost Explorer (us-east-1 only) · docs.aws.amazon.com/cost-management/latest/userguide/</div>
   </article>
 
+  <article class="card" id="tfstate">
+    <header>
+      <h2>07 — Terraform state &amp; backend</h2>
+      <div class="badges"><span class="badge asked">Two engineers apply at once</span></div>
+    </header>
+    <div class="body">
+
+      <h3>What state actually is</h3>
+<pre>aws_vpc.main   -&gt;  vpc-0ce88a62310ff088b
+aws_subnet.a   -&gt;  subnet-087406745b94ed959</pre>
+      <p>A two-column ledger: <b>address &rarr; real object ID</b>. Nothing in AWS carries the Terraform
+        address — the mapping exists only here. Terraform matches state to config <b>by address only</b>.</p>
+
+      <h3>The backend block — a setting of <code>terraform{}</code>, never top level</h3>
+<pre><b>terraform</b> {
+  required_providers { aws = { source = "hashicorp/aws", version = "~&gt; 6.0" } }
+
+  <b>backend "s3"</b> {
+    bucket       = "tfstate-eu-west-1"
+    key          = "stacks/app/terraform.tfstate"   <i># object path; 1 bucket, many stacks</i>
+    region       = "eu-west-1"
+    use_lockfile = true                             <i># current (TF &gt;= 1.10)</i>
+  <i># dynamodb_table = "tf-locks"                     legacy, deprecated 1.11</i>
+  }
+}</pre>
+      <ul class="gotchas">
+        <li>The backend does <b>not</b> read your <code>provider</code> block. If credentials work for
+          <code>plan</code> but <code>init</code> fails, that's why — the backend reads S3 itself.</li>
+        <li><b>No variables in a backend block.</b> Use <code>-backend-config=</code> or partial config.</li>
+        <li>Never hardcode <code>profile =</code> in a provider or backend — it breaks teammates and CI.
+          Credentials live outside the code.</li>
+      </ul>
+
+      <h3>Commands</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Need</th><th>Command</th></tr>
+        <tr><td>adopt a backend, copy local state up</td><td><code>terraform init -migrate-state</code></td></tr>
+        <tr><td>re-init after a backend change</td><td><code>terraform init -reconfigure</code> (discards, no copy)</td></tr>
+        <tr><td>what's tracked</td><td><code>terraform state list</code> (data sources appear as <code>data.*</code>)</td></tr>
+        <tr><td>clear a stale lock</td><td><code>terraform force-unlock &lt;LOCK_ID&gt;</code></td></tr>
+        <tr><td>wait instead of failing</td><td><code>-lock-timeout=5m</code> (not <code>-lock=false</code>)</td></tr>
+      </table>
+      </div>
+
+      <h3>Locking</h3>
+      <ul class="gotchas">
+        <li><code>use_lockfile</code> writes a conditional-write object <code>&lt;key&gt;.tflock</code> next to
+          the state. First writer wins.</li>
+        <li>The second runner is <b>refused</b>, not corrupted: <code>Error acquiring the state lock</code>
+          plus Lock Info — ID, Path, Operation, Who, Created.</li>
+        <li>Legacy DynamoDB table: <code>hash_key = "LockID"</code>, <code>attribute { name = "LockID", type = "S" }</code>,
+          <code>billing_mode = "PAY_PER_REQUEST"</code>.</li>
+        <li><code>force-unlock</code> only after confirming the holder is dead. Two live writers = corrupt state.</li>
+      </ul>
+
+      <h3>The bootstrap problem</h3>
+      <p>The bucket that holds state can't live in the config it holds state for. Give it its own
+        directory with <b>local</b> state, a hardcoded region and no variables. Run once.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li>A versioned bucket refuses <code>DeleteBucket</code> &rarr; <code>BucketNotEmpty</code>.
+          Lab: <code>force_destroy = true</code>. Prod: <code>lifecycle { prevent_destroy = true }</code> and never destroy it.</li>
+        <li><code>status = "Enabled"</code> on <code>aws_s3_bucket_versioning</code> — exact string.</li>
+        <li>After <code>-migrate-state</code> the local <code>terraform.tfstate</code> stays on disk, unused. S3 is authoritative.</li>
+        <li><b>State holds secrets in plaintext.</b> Encrypted bucket, block public access, versioned, never in git.</li>
+        <li>Pipeline order is <code>init</code> &rarr; <code>validate</code> &rarr; <code>plan</code>.
+          <code>validate</code> needs no credentials but <b>does</b> need <code>init</code> — it loads provider schemas.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> registry.terraform.io &rarr; Terraform &rarr; Backends &rarr; S3 · "Why not local state?" &rarr; not shared, no locking, lost with the laptop, secrets in the repo.</div>
+  </article>
+
+  <article class="card" id="loops">
+    <header>
+      <h2>08 — count · for_each · dynamic</h2>
+      <div class="badges"><span class="badge asked">Most-asked Terraform question</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The one rule</h3>
+      <p><code>for_each</code> for things with an <b>identity</b> — named subnets, buckets, users.
+        <code>count</code> only for <b>N identical copies</b> or an <b>on/off switch</b>.</p>
+
+      <h3>Addressing — the whole reason it matters</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Construct</th><th>State address</th><th>Iterator</th></tr>
+        <tr><td><code>count = 3</code></td><td><code>res.name[0] [1] [2]</code> — by <b>position</b></td><td><code>count.index</code></td></tr>
+        <tr><td><code>for_each</code> = map/set</td><td><code>res.name["key"]</code> — by <b>key</b></td><td><code>each.key</code> / <code>each.value</code></td></tr>
+        <tr><td><code>dynamic "label"</code></td><td>no address — it's a nested block</td><td><code>label.value</code>, or <code>iterator = x</code> &rarr; <code>x.value</code></td></tr>
+      </table>
+      </div>
+
+      <h3>The index-churn trap</h3>
+      <p>Delete the <b>middle</b> item of a <code>count</code> list of three:</p>
+<pre>state:   [0]=1a   [1]=1b   [2]=1c
+config:  [0]=1a   [1]=1c            <i>&lt;- slid down</i>
+         ok       <b>REPLACE</b>   <b>DELETE</b>
+
+=&gt; Plan: 1 to add, 0 to change, 2 to destroy</pre>
+      <p>The same deletion with <code>for_each</code>: <code>0 to add, 0 to change, 1 to destroy</code>.
+        Keys cannot slide. Adding a key touches nothing that already exists.</p>
+
+      <h3>Skeletons</h3>
+<pre>resource "aws_subnet" "s" {
+  <b>for_each</b>          = var.subnets        <i># {"eu-west-1a" = "10.0.10.0/24"}</i>
+  availability_zone = <b>each.key</b>
+  cidr_block        = <b>each.value</b>
+}
+
+<b>dynamic "ingress"</b> {
+  for_each = [22, 80, 443]
+  <b>content</b> {
+    from_port = ingress.value
+    to_port   = ingress.value
+  }
+}</pre>
+      <p><code>for_each</code> makes many <b>resources</b>; <code>dynamic</code> makes many <b>blocks inside one
+        resource</b>. The way to hold it: one module, six callers, each with a different port list.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><b>A replacement shows in the add AND destroy columns</b> — never in "to change".</li>
+        <li><code>count</code> always yields a list &rarr; <code>aws_s3_bucket.logs[0].arn</code> even when count is 1.</li>
+        <li>Converting a plain resource to <code>count</code>/<code>for_each</code> <b>breaks every reference to it</b>.</li>
+        <li>Optional resource: <code>count = var.flag ? 1 : 0</code>; read it with <code>one(res.name[*].id)</code> &rarr; the value or <code>null</code>.</li>
+        <li><code>for_each</code> keys must be strings known at plan time — no computed IDs. <code>toset()</code> a list.</li>
+        <li>Security group rules: prefer separate <code>aws_vpc_security_group_ingress_rule</code> + <code>for_each</code>
+          over <code>dynamic ingress</code> — one address per rule instead of a positional blob.</li>
+        <li><code>from_port == to_port</code> for a single port; a rule is always a range.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> registry.terraform.io &rarr; Language &rarr; Meta-Arguments · Expressions &rarr; <code>dynamic</code> Blocks</div>
+  </article>
+
+  <article class="card" id="lifecycle">
+    <header>
+      <h2>09 — lifecycle · depends_on · replace &amp; target</h2>
+      <div class="badges"><span class="badge">Zero-downtime</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The three switches</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Argument</th><th>Meaning</th><th>Gotcha</th></tr>
+        <tr><td><code>prevent_destroy = true</code></td><td>refuse to delete, ever</td>
+            <td><b>aborts the entire run</b> — nothing else gets destroyed either. Must be a literal, so no per-env flag</td></tr>
+        <tr><td><code>ignore_changes = [attr]</code></td><td>stop comparing that attribute</td>
+            <td><b>bidirectional</b> — your own config edits are ignored too. You've given up managing it</td></tr>
+        <tr><td><code>create_before_destroy = true</code></td><td>on replace: build new, then delete old</td>
+            <td>a fixed <code>name</code> gives a duplicate-name error. Use <code>name_prefix</code></td></tr>
+      </table>
+      </div>
+<pre>lifecycle {
+  prevent_destroy       = true
+  create_before_destroy = true
+  ignore_changes        = [tags, desired_capacity]
+}</pre>
+      <p>Narrow to one map key: <code>ignore_changes = [tags["LastScanned"]]</code></p>
+
+      <h3>When to use which</h3>
+      <ul class="gotchas">
+        <li><code>prevent_destroy</code> &rarr; the state bucket, prod RDS, the lock table.</li>
+        <li><code>ignore_changes</code> &rarr; an attribute <b>another system owns</b>: an autoscaler's
+          <code>desired_capacity</code>, an image tag the pipeline sets, a tag stamped by AWS Backup.
+          Not "stop bothering me".</li>
+        <li><code>create_before_destroy</code> &rarr; zero-downtime replacement. The full interview answer is
+          CBD + <code>name_prefix</code>, plus health checks on the thing taking traffic.</li>
+      </ul>
+
+      <h3>To actually destroy a protected resource</h3>
+      <p>Flip <code>prevent_destroy = false</code> (or delete the block), then destroy. Console deletes and
+        <code>terraform state rm</code> bypass it entirely — it guards accidents, not intent.</p>
+
+      <h3>Replace and target</h3>
+<pre>terraform plan  -replace=aws_security_group.web   <i># force replace, no config change</i>
+terraform apply -replace=ADDR
+terraform apply -target=ADDR                      <i># ONE resource only</i></pre>
+      <ul class="gotchas">
+        <li><code>-replace</code> means "rebuild this; the config is fine, the thing is broken." It replaced <code>taint</code>.</li>
+        <li><b><code>-target</code> is a smell</b> — it applies part of your config, so state no longer matches
+          the whole config and the next plan is noisy. HashiCorp documents it as break-glass. Needing it
+          routinely means bad module boundaries or a missing <code>depends_on</code>.</li>
+      </ul>
+
+      <h3><code>depends_on</code></h3>
+      <p>Only for dependencies Terraform cannot see. <b>References are the graph</b> — writing
+        <code>aws_vpc.lab.id</code> already creates the edge, which covers almost every case. Use
+        <code>depends_on</code> when the ordering is real but invisible: an IAM policy must exist before a
+        service assumes the role; a bucket policy before an app writes.</p>
+<pre>depends_on = [aws_iam_role_policy.app]</pre>
+    </div>
+    <div class="docs"><b>Docs:</b> registry.terraform.io &rarr; Language &rarr; Meta-Arguments &rarr; <code>lifecycle</code> / <code>depends_on</code></div>
+  </article>
+
+  <article class="card" id="drift">
+    <header>
+      <h2>10 — Drift &amp; import</h2>
+      <div class="badges"><span class="badge asked">Someone changed it in the console</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Three sources; a plan is a diff of two of them</h3>
+      <p><b>CONFIG</b> is the only truth · <b>STATE</b> says which objects to ask about ·
+        <b>REALITY</b> is refreshed in at every plan.</p>
+      <p><code>plan</code> = refresh state from reality, then diff <b>config against reality</b>.
+        Anything in reality that config doesn't mention, inside a managed attribute, is <b>deleted</b> on the next apply.</p>
+
+      <h3>Reconcile a hand-change — three moves</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Move</th><th>Command</th><th>Meaning</th></tr>
+        <tr><td>Revert</td><td><code>terraform apply</code></td><td>config is law, stomp it</td></tr>
+        <tr><td>Adopt</td><td>edit the <code>.tf</code> to match, then apply</td><td>their change was right, codify it</td></tr>
+        <tr><td>Detect only</td><td><code>terraform plan -refresh-only</code></td><td>report, touch nothing</td></tr>
+      </table>
+      </div>
+
+      <h3>Reading <code>-refresh-only</code> against a normal plan</h3>
+      <div class="scroll">
+      <table>
+        <tr><th></th><th>normal plan</th><th><code>-refresh-only</code></th></tr>
+        <tr><td>header</td><td><code>will be updated in-place</code></td><td><code>has changed</code></td></tr>
+        <tr><td>arrows</td><td>reality &rarr; config</td><td>state &rarr; reality (<b>reversed</b>)</td></tr>
+        <tr><td>changes infra</td><td>yes</td><td><b>never</b></td></tr>
+      </table>
+      </div>
+      <p><code>apply -refresh-only</code> writes drift into state only — the next normal plan still reverts it.
+        It never resolves drift. Run it on a CI schedule to catch console cowboys.</p>
+
+      <h3>Tags are a managed map</h3>
+      <p>All-or-nothing. A key missing from config gets <code>- key = ... -&gt; null</code>, i.e. deleted.
+        <code>tags_all</code> = <code>tags</code> plus the provider's <code>default_tags</code>; computed, never written by you.</p>
+
+      <h3>import — the modern form (TF &gt;= 1.5)</h3>
+<pre><b>import</b> {
+  to = aws_s3_bucket.imported
+  id = "bucket-name"
+}</pre>
+<pre>terraform plan -generate-config-out=generated.tf   <i># Terraform writes the HCL for you</i>
+terraform apply                                    <i># "1 to import"</i>
+terraform plan                                     <i># must say: no changes</i></pre>
+      <p>Then <b>delete the import block</b> — it's a one-time instruction, not permanent config.
+        Generated config is experimental: review and trim before committing.</p>
+
+      <h3>import — legacy CLI</h3>
+<pre>terraform import aws_s3_bucket.imported bucket-name</pre>
+      <p>The block is plan-first, writes the HCL, lives in git and is CI-safe. The CLI mutates state
+        immediately, you write the HCL yourself, and it has to be re-run by hand in every environment.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li>A plain <code>plan</code> with an import block but no resource block &rarr; <code>resource has no configuration</code>.</li>
+        <li>Clean-import proof is <code>plan</code> saying <b>no changes</b> — state and config both match reality.</li>
+        <li>Import brings <b>one</b> object. Bucket policy, versioning, SG rules each need their own.</li>
+        <li>The ID format is per-resource and always a lookup: the registry page's "Import" section.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> registry.terraform.io &rarr; the resource page &rarr; Import · <code>-generate-config-out</code> is the honest answer to "I can't write HCL from a blank page".</div>
+  </article>
+
+  <article class="card" id="stateops">
+    <header>
+      <h2>11 — State ops: moved, state mv, state rm</h2>
+      <div class="badges"><span class="badge asked">Refactor without destroying</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Three categories of command</h3>
+      <div class="scroll">
+      <table>
+        <tr><th></th><th>Commands</th><th>Touches AWS?</th><th>Touches state?</th></tr>
+        <tr><td>Enforce</td><td><code>apply</code>, <code>destroy</code></td><td><b>yes</b></td><td>yes</td></tr>
+        <tr><td>Bookkeeping</td><td><code>state mv</code>, <code>state rm</code>, <code>import</code>, <code>apply -refresh-only</code></td><td><b>no</b></td><td>yes</td></tr>
+        <tr><td>Read</td><td><code>plan</code>, <code>show</code>, <code>state list</code>, <code>validate</code></td><td>no</td><td>no</td></tr>
+      </table>
+      </div>
+      <p><code>plan</code> proposes · <code>apply</code> enforces.</p>
+
+      <h3>Rename a resource without destroying it</h3>
+<pre><b>moved</b> {
+  from = aws_vpc.lab
+  to   = aws_vpc.main
+}</pre>
+      <p>Rename the label, fix every reference, add the block, <code>plan</code> &rarr; <b>0 to add, 0 to change,
+        0 to destroy</b>. Without it, a pure text edit costs you 2 to add and 2 to destroy, because
+        <b>Terraform matches by address</b> and the old address is now an orphan.</p>
+
+      <h3>Move into a module</h3>
+      <p>The address gains a prefix: <code>module.&lt;call&gt;.&lt;type&gt;.&lt;name&gt;</code></p>
+<pre>moved {
+  from = aws_vpc.main
+  to   = module.network.aws_vpc.main
+}</pre>
+      <ul class="gotchas">
+        <li>A new module source means <code>terraform init</code> again.</li>
+        <li>A module declares <b>no</b> provider and <b>no</b> backend — but <b>yes</b> to
+          <code>terraform { required_version, required_providers }</code>.</li>
+        <li>One <code>moved</code> per resource. Keep the blocks until every environment has applied, then delete them.</li>
+      </ul>
+
+      <h3><code>moved</code> block against <code>terraform state mv</code></h3>
+      <p>The block applies after a reviewed plan, lives in git, and every workspace picks it up; undo is
+        deleting it. The CLI is immediate, unplanned, invisible in review, and must be re-run by hand in each
+        environment. <b>"I refactor state declaratively so the change is reviewable"</b> is the interview line.</p>
+
+      <h3><code>state rm</code> — forget without destroying</h3>
+      <p>Legitimate when handing a resource to another repo or team. If config still declares it, three outcomes:</p>
+      <ul class="gotchas">
+        <li><b>Collision</b> — <code>InvalidSubnet.Conflict</code>, apply fails. The loud, harmless one.</li>
+        <li><b>Silent duplicate</b> — anything with a generated name: a second object, billed twice.</li>
+        <li class="money"><b>Orphan</b> — <code>destroy</code> only destroys rows in state. Nothing will ever
+          clean it up. This is how a forgotten NAT gateway bills $35/month forever.</li>
+      </ul>
+      <p>Recover with <code>import</code>, then <code>plan</code> must say <b>no changes</b>.</p>
+    </div>
+    <div class="docs"><b>Docs:</b> registry.terraform.io &rarr; Language &rarr; <code>moved</code> blocks · CLI &rarr; State &rarr; <code>state mv</code>/<code>state rm</code></div>
+  </article>
+
+  <article class="card" id="multienv">
+    <header>
+      <h2>12 — Multi-env &amp; linting</h2>
+      <div class="badges"><span class="badge asked">How do you keep dev and prod apart?</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Layout — separate directories, one shared module</h3>
+<pre>tf-multi-env/
+  bootstrap/          <i>state bucket, LOCAL state, run once</i>
+  modules/network/    <i>main.tf variables.tf outputs.tf versions.tf</i>
+  envs/dev/main.tf    <i>backend key envs/dev/terraform.tfstate</i>
+  envs/prod/main.tf   <i>backend key envs/prod/terraform.tfstate</i></pre>
+      <p>Dev and prod differ in about four lines: the state key and the values. The logic lives once, in the module.</p>
+
+      <h3>The boundary is the state key</h3>
+<pre>envs/dev/terraform.tfstate    module.network.aws_vpc.this -&gt; vpc-053...
+envs/prod/terraform.tfstate   module.network.aws_vpc.this -&gt; vpc-0b1...</pre>
+      <p>The <b>addresses are identical</b> in both environments. Two ledgers, same left column, different
+        right column. Point both directories at the same key and the second apply rewrites the first
+        environment's right column — and then mutates its real infrastructure.</p>
+
+      <h3>What belongs in a module</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Block</th><th>In a module?</th></tr>
+        <tr><td><code>provider "aws" { region = ... }</code></td><td><b>No</b> — inherited from the root</td></tr>
+        <tr><td><code>backend "s3"</code></td><td><b>No</b> — only roots have state</td></tr>
+        <tr><td><code>terraform { required_version, required_providers }</code></td><td><b>Yes</b>, expected</td></tr>
+      </table>
+      </div>
+      <p>The module is permissive (<code>&gt;= 6.0</code>); the root pins (<code>~&gt; 6.0</code>).</p>
+
+      <h3>Linters</h3>
+<pre>tflint --init          <i># once, downloads the plugin</i>
+tflint --recursive     <i># silence = pass</i>
+trivy config &lt;dir&gt;     <i># tfsec is ARCHIVED, folded into trivy</i></pre>
+      <p><code>.tflint.hcl</code> at the repo root: <code>config { call_module_type = "all" }</code> plus the
+        terraform and AWS plugins, pinned.</p>
+      <div class="scroll">
+      <table>
+        <tr><th>Tool</th><th>Catches</th></tr>
+        <tr><td><code>terraform validate</code></td><td>syntax and types</td></tr>
+        <tr><td><code>tflint</code></td><td>real AWS API facts, dead code, missing blocks</td></tr>
+        <tr><td><code>trivy config</code></td><td>security posture</td></tr>
+      </table>
+      </div>
+
+      <h3>Triage, not zero findings</h3>
+      <ul class="gotchas">
+        <li><b>Fix:</b> "no customer-managed key" on a <b>state</b> bucket. State holds plaintext secrets, and a
+          key policy separates "can read the bucket" from "can decrypt the state". About $1/month per key.</li>
+        <li><b>Context:</b> SSE-S3 (AES256) has been on by default since January 2023, so "unencrypted" wording
+          in a finding is misleading.</li>
+        <li><b>Accept:</b> <code>map_public_ip_on_launch = true</code> on a subnet named public. That's the design.</li>
+      </ul>
+      <p><b>Nobody ships zero findings.</b> Being able to say which you fixed and which you accepted, and why,
+        is the actual skill.</p>
+    </div>
+    <div class="docs"><b>Docs:</b> github.com/terraform-linters/tflint · trivy.dev &rarr; Misconfiguration Scanning</div>
+  </article>
+
+  <article class="card" id="ecr">
+    <header>
+      <h2>13 — ECR</h2>
+      <div class="badges"><span class="badge asked">Tags against digests</span><span class="badge bills">500 MB free</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Commands</h3>
+<pre>aws ecr create-repository --repository-name X --image-tag-mutability IMMUTABLE
+aws ecr get-login-password | docker login --username AWS --password-stdin \
+    &lt;acct&gt;.dkr.ecr.&lt;region&gt;.amazonaws.com
+aws ecr describe-images --repository-name X \
+    --query 'imageDetails[].[imageDigest,imageTags]' --output text
+aws ecr put-lifecycle-policy --repository-name X --lifecycle-policy-text file://lifecycle.json
+aws ecr start-lifecycle-policy-preview   <i># = plan, but for deletions</i>
+aws ecr delete-repository --repository-name X --force</pre>
+
+      <h3>The one idea that matters</h3>
+      <p><b>A tag is a mutable pointer; the digest is the content.</b> Re-push the same tag and the old digest
+        is orphaned — still stored, still billed, still pullable by digest. That's why pipelines tag by git SHA
+        and why task definitions pin <code>@sha256:...</code>.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li>The login token lives <b>12 hours</b>. It is your IAM identity traded for a docker password.</li>
+        <li>One <code>docker push</code> writes <b>three</b> entries: <code>image.index</code> (the tagged one),
+          <code>image.manifest</code>, and <code>attestation.manifest</code>. <code>--provenance=false</code> drops the third.</li>
+        <li><code>IMMUTABLE</code> rejects the <b>tag write only</b> — the blobs upload first, then you get the error.</li>
+        <li>Lifecycle policy <code>selection</code> keys: <code>tagStatus</code> ·
+          <code>countType</code> (<code>imageCountMoreThan</code> | <code>sinceImagePushed</code>) ·
+          <code>countUnit</code> · <code>countNumber</code>. Production default: untagged, 14 days.</li>
+        <li>In Terraform, <code>aws_ecr_repository</code> needs <code>force_delete = true</code> or
+          <code>destroy</code> fails while images are present — the same shape as a versioned bucket.</li>
+        <li>Docker Desktop's <code>credsStore: desktop</code> gives <code>pass not initialized</code>.
+          The real fix is <code>docker-credential-ecr-login</code>.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECR &rarr; Lifecycle policies · Pushing from CI is on the <a href="cicd.html">CI/CD cards</a>.</div>
+  </article>
+
+  <article class="card" id="ecs">
+    <header>
+      <h2>14 — ECS Fargate &amp; ALB</h2>
+      <div class="badges"><span class="badge asked">Walk me through a deploy</span><span class="badge bills">ALB ~$0.0225/hr</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Read this first — the Kubernetes pivot</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>ECS</th><th>Kubernetes</th></tr>
+        <tr><td>cluster</td><td>cluster (no compute of its own, free)</td></tr>
+        <tr><td>service</td><td>Deployment — desired count, self-heals</td></tr>
+        <tr><td>task</td><td>Pod — own ENI, own public IP</td></tr>
+        <tr><td>task definition</td><td>PodSpec — <b>immutable</b>, revision <code>:1</code>, <code>:2</code>…</td></tr>
+        <tr><td>ALB + target group</td><td>Ingress + Endpoints</td></tr>
+        <tr><td>execution role</td><td>kubelet pulling the image + imagePullSecret</td></tr>
+        <tr><td>task role</td><td>ServiceAccount / IRSA — your code's identity</td></tr>
+      </table>
+      </div>
+
+      <h3>Task definition gotchas</h3>
+      <ul class="gotchas">
+        <li><code>cpu</code> and <code>memory</code> are <b>strings</b>: <code>"256"</code> / <code>"512"</code>.</li>
+        <li><code>networkMode: "awsvpc"</code> is mandatory; <code>requiresCompatibilities: ["FARGATE"]</code>.</li>
+        <li>Pin <code>image</code> by digest, not tag.</li>
+        <li><code>executionRoleArn</code> is needed even for public images — log delivery goes through it.
+          Managed policy <code>AmazonECSTaskExecutionRolePolicy</code>, trust principal
+          <code>ecs-tasks.amazonaws.com</code>.</li>
+        <li class="money"><code>assignPublicIp: ENABLED</code> in a public subnet is the <b>no-NAT path</b>.
+          A private subnet needs a NAT gateway ($35/month) or VPC endpoints (~$7/month each).</li>
+        <li>There is <b>no service IP</b>: service &rarr; task &rarr;
+          <code>attachments[].details[?name=='networkInterfaceId']</code> &rarr;
+          <code>describe-network-interfaces</code> &rarr; <code>Association.PublicIp</code>.
+          That chain is exactly what the load balancer exists to remove.</li>
+      </ul>
+
+      <h3>ALB in front of Fargate</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>ALB object</th><th>Kubernetes</th></tr>
+        <tr><td>load balancer</td><td>the ingress controller's LB</td></tr>
+        <tr><td>listener :80</td><td>Ingress port; a listener rule is an Ingress rule</td></tr>
+        <tr><td>target group</td><td>Service + Endpoints</td></tr>
+        <tr><td><code>target_type = "ip"</code></td><td>Pod IPs — <b>required</b> for Fargate</td></tr>
+        <tr><td><code>health_check</code></td><td>readinessProbe</td></tr>
+      </table>
+      </div>
+      <ul class="gotchas">
+        <li><b>Chain the security groups.</b> ALB SG takes :80 from your address; the task SG takes :8080 with
+          <code>referenced_security_group_id = &lt;alb sg&gt;</code>. Identity, not address — the same distinction
+          as a NetworkPolicy <code>podSelector</code> against an <code>ipBlock</code>.</li>
+        <li>Modern rules are <code>aws_vpc_security_group_ingress_rule</code> / <code>_egress_rule</code>, one resource per rule.</li>
+        <li>The service's <code>load_balancer{}</code> needs <code>target_group_arn</code>, <code>container_port</code>,
+          and a <code>container_name</code> that <b>matches the task definition's container name</b> — a typo
+          hangs the deploy with a useless error.</li>
+        <li><code>depends_on = [aws_lb_listener.http]</code> — the listener must exist before targets register.</li>
+        <li><code>deregistration_delay</code> defaults to <b>300 s</b>, so a destroy waits about five minutes.
+          30 in a lab; keep 300 in production.</li>
+        <li><b>503</b> = the ALB is up with no healthy target. <b>Timeout</b> = a security group.
+          Expect ~60 s of 503 after a new task: <code>healthy_threshold 2</code> × <code>interval 30</code>.</li>
+        <li>Rolling deploy with a new digest: the task definition is immutable so it is <b>replaced</b>
+          (<code>-/+</code>), while the service <b>updates in place</b> (<code>~</code>) to point at the new revision.</li>
+        <li>ECR and infrastructure are <b>two lifecycles</b>. A fresh apply makes an empty repository and the
+          task cannot pull until something pushes. Fix with a bootstrap stack, or have the pipeline push before deploying.</li>
+      </ul>
+
+      <h3>Teardown order, by hand</h3>
+      <p>service <code>--force</code> &rarr; task reaches STOPPED (DRAINING blocks everything) &rarr; cluster
+        &rarr; ENI released &rarr; security group &rarr; role &rarr; log group &rarr; repository.
+        <code>ClusterContainsTasksException</code> and <code>DependencyViolation</code> both mean you were too
+        early. <b><code>terraform destroy</code> walks this graph for you</b> — which is most of the argument for
+        building it in Terraform in the first place.</p>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECS &rarr; Fargate · registry.terraform.io &rarr; <code>aws_ecs_service</code>, <code>aws_lb_target_group</code></div>
+  </article>
+
   <footer>
-    <p>6 cards. Next: EC2 &amp; key pairs, Terraform backend on S3, ECS/Fargate, GitHub Actions OIDC to
-      AWS, CloudWatch logs &amp; alarms, RDS.</p>
+    <p>15 cards. Next: EC2 &amp; key pairs, CloudWatch logs &amp; alarms, Secrets Manager and SSM
+      Parameter Store, RDS.</p>
   </footer>
 
-  <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="cka.html">CKA cheat cards</a> · <a href="cks.html">CKS cheat cards</a> · <a href="interview.html">DevOps interview bank</a></p>
+  <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="cicd.html">CI/CD cheat cards</a> · <a href="cka.html">CKA cheat cards</a> · <a href="cks.html">CKS cheat cards</a> · <a href="interview.html">DevOps interview bank</a></p>
 
 </div>
 </body>
