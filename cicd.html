@@ -220,7 +220,7 @@
   .site-nav a:hover { color: var(--accent); }
   footer a { color: var(--accent); }
 </style>
-<meta name="description" content="Scan references for a small AWS lab account: bootstrap and guardrails, IAM, VPC and subnets, security groups, S3 and cost control.">
+<meta name="description" content="Scan references for GitHub Actions and CD: CI gates, branch protection, OIDC to AWS, build and push to ECR, Terraform plan on a pull request, gated apply, deploying by image digest, secrets, and rollback.">
 </head>
 <body>
 
@@ -239,7 +239,7 @@
   <div class="rule">
     <b>ASKED</b> — the interview question this card answers.
     <span class="m">SECURITY</span> — getting this wrong is a finding, not a bug.
-    Cards 01&ndash;03 are CI, 04&ndash;05 are the hand-off to AWS, 06 is debugging.
+    Cards 01&ndash;03 are CI, 04&ndash;05 are the hand-off to AWS, 06&ndash;10 are continuous delivery, 11 is debugging.
   </div>
 
   <nav class="index" aria-label="Cards">
@@ -248,7 +248,12 @@
     <a href="#protection">03 — Branch protection</a>
     <a href="#oidc">04 — OIDC to AWS</a>
     <a href="#push">05 — Build &amp; push to ECR</a>
-    <a href="#debug">06 — Debugging a red run</a>
+    <a href="#plan">06 — Terraform plan on a PR</a>
+    <a href="#apply">07 — Apply on merge, gated</a>
+    <a href="#digest">08 — Deploy by digest</a>
+    <a href="#secrets">09 — Secrets to the container</a>
+    <a href="#rollback">10 — Rollback</a>
+    <a href="#debug">11 — Debugging a red run</a>
   </nav>
 
   <article class="card" id="basics">
@@ -617,9 +622,267 @@ CMD ["node", "server.js"]</pre>
     <div class="docs"><b>Docs:</b> github.com/aws-actions/amazon-ecr-login · more ECR detail on the <a href="aws.html#ecr">AWS cards</a></div>
   </article>
 
+  <article class="card" id="plan">
+    <header>
+      <h2>06 &mdash; Terraform plan on a pull request</h2>
+      <div class="badges"><span class="badge asked">How does a reviewer see what will change?</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The job</h3>
+<pre>on:
+  <b>pull_request:</b>                       <i># review time, not merge time</i>
+    <b>paths: ["infra/**"]</b>               <i># fires if ANY changed file matches</i>
+jobs:
+  plan:
+    permissions: { id-token: write, contents: read, <b>pull-requests: write</b> }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v5
+        with: { role-to-assume: &lt;<b>plan</b> role arn&gt;, aws-region: eu-west-1 }
+      - uses: hashicorp/setup-terraform@v3
+        with: { <b>terraform_wrapper: false</b> }   <i># or the wrapper eats stdout</i>
+      - run: terraform fmt -check -recursive
+      - run: terraform init
+      - run: terraform validate
+      - run: terraform plan -no-color ... | <b>tee plan.txt</b>
+      - uses: actions/github-script@v7        <i># post plan.txt as a PR comment</i></pre>
+
+      <h3>Two roles, not one</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Role</th><th>Trust pinned to</th><th>Permissions</th></tr>
+        <tr><td>plan</td><td><code>…:pull_request</code></td><td><code>ReadOnlyAccess</code> + write on the state bucket</td></tr>
+        <tr><td>apply</td><td><code>…:ref:refs/heads/main</code>, <code>…:environment:prod</code></td><td>broad on infrastructure, narrow on IAM</td></tr>
+      </table>
+      </div>
+      <p>Opening a pull request must never be able to deploy. Separate doors, not one door with a guard.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><code>validate</code> needs <b>no credentials</b> but <b>does</b> need <code>init</code> — it loads provider schemas. Order is <code>init &rarr; validate &rarr; plan</code>.</li>
+        <li><b>A plan diffs config against STATE</b>, not against what you remember deploying. Destroyed stack = empty state = "16 to add", not "2 to change". Check <code>terraform state list</code> before predicting.</li>
+        <li>A <code>paths:</code> filter fires when <b>any</b> changed file matches. Extra files outside the pattern don't suppress it.</li>
+        <li>A PR comment caps at 65 536 characters. Slice the plan text or the comment step fails on a big diff.</li>
+        <li>A <b>check is a job</b>, never a step. A linter added as a step is invisible in the checks list — it only turns its parent job red.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> github.com/hashicorp/setup-terraform · docs.github.com &rarr; <code>github-script</code></div>
+  </article>
+
+  <article class="card" id="apply">
+    <header>
+      <h2>07 &mdash; Apply on merge, behind an approval</h2>
+      <div class="badges"><span class="badge asked">Who approves a production change?</span><span class="badge bills">Security</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The gate</h3>
+<pre>  deploy:
+    needs: push-image
+    <b>environment: prod</b>            <i># Settings &rarr; Environments &rarr; required reviewers</i>
+    permissions: { id-token: write, contents: read }
+    steps:
+      - ...configure-aws-credentials with the <b>apply</b> role...
+      - run: terraform init
+      - run: terraform apply <b>-auto-approve</b> -var ... </pre>
+      <p>The job sits in <code>Waiting</code> until a reviewer clicks Approve. That is the entire mechanism —
+        no plugin, no external tool.</p>
+
+      <h3>The trap that costs an hour</h3>
+      <p><code>environment:</code> <b>rewrites the OIDC subject claim</b>. A job with no environment presents
+        <code>repo:ORG/REPO:ref:refs/heads/main</code>; add <code>environment: prod</code> and the same job now
+        presents <code>repo:ORG/REPO:environment:prod</code>. One token carries <b>one</b> subject.</p>
+<pre><i># the trust policy must list every subject your jobs actually present</i>
+"token.actions.githubusercontent.com:sub": [
+  "repo:ORG/REPO:ref:refs/heads/main",
+  "repo:ORG/REPO:environment:prod"
+]
+<i># read the real claim, never infer it:</i>
+gh api repos/ORG/REPO/actions/oidc/customization/sub</pre>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li>A duplicate key inside <code>jsonencode()</code> is accepted silently and the <b>last value wins</b>. Verify with <code>aws iam get-role</code> after every trust-policy apply.</li>
+        <li>A role that can push images cannot necessarily create infrastructure. Three different auth failures appear at three different stages with three different errors.</li>
+        <li><b>Variables are never stored in state.</b> <code>destroy</code> needs the same <code>-var</code> flags as <code>apply</code>, which is what surprises people in CI.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.github.com &rarr; using environments for deployment</div>
+  </article>
+
+  <article class="card" id="digest">
+    <header>
+      <h2>08 &mdash; Deploy by digest, not by tag</h2>
+      <div class="badges"><span class="badge asked">What exactly is running in prod?</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Hand the digest from the build job to the deploy job</h3>
+<pre>  push-image:
+    <b>outputs: { digest: ${{ steps.build.outputs.digest }} }</b>
+    steps:
+      - id: build
+        uses: docker/build-push-action@v6
+        with: { context: ., push: true, tags: &lt;registry&gt;/&lt;repo&gt;:${{ github.sha }} }
+
+  deploy:
+    needs: push-image
+    steps:
+      - run: terraform apply -auto-approve <b>-var image_digest=${{ needs.push-image.outputs.digest }}</b></pre>
+<pre><i># in the task definition</i>
+image = "<b>${data.aws_ecr_repository.app.repository_url}@${var.image_digest}</b>"</pre>
+
+      <h3>Why a digest and not <code>:latest</code> or a tag</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Reference</th><th>Immutable?</th><th>Can you roll back to it?</th></tr>
+        <tr><td><code>:latest</code></td><td>no</td><td>no — it moves under you</td></tr>
+        <tr><td><code>:&lt;git sha&gt;</code></td><td>only by convention</td><td>yes, if nobody re-pushes the tag</td></tr>
+        <tr><td><code>@sha256:…</code></td><td><b>yes, by definition</b></td><td>yes, always — it names exact bytes</td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><b>One buildx push writes three ECR records</b> within ~1 second: the child manifest, a provenance
+          attestation, and the tagged index. Resolving "the newest image" with
+          <code>sort_by(imageDetails,&amp;imagePushedAt)[-1]</code> can therefore select an <b>18 KB signature
+          blob</b> and deploy it as your container. <b>Select by tag, not by push time.</b></li>
+        <li>Deployable records are the tagged <code>oci.image.index</code> entries. A record carrying
+          <code>subjectManifestDigest</code> is an attestation <i>about</i> another image, not an image.</li>
+        <li><code>lastRecordedPullTime</code> tells you an image was actually pulled by a running task — the
+          cheapest available evidence of "this one really ran".</li>
+        <li>Make the registry a <code>data</code> source in the app stack. <code>terraform destroy</code> on the
+          app must not delete the images you roll back to.</li>
+        <li class="money">An "expire untagged after N days" lifecycle rule deletes the untagged children — i.e.
+          your rollback history. Scope it carefully.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.docker.com &rarr; build-push-action outputs · docs.aws.amazon.com &rarr; ECR image manifests</div>
+  </article>
+
+  <article class="card" id="secrets">
+    <header>
+      <h2>09 &mdash; Secrets to the container</h2>
+      <div class="badges"><span class="badge asked">Where does a database password live?</span><span class="badge bills">Security</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Three layers — know which one you mean</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Layer</th><th>Holds</th><th>Read by</th></tr>
+        <tr><td>repo variable / secret</td><td>what the <b>workflow</b> needs (a role ARN is a variable, not a secret)</td><td>any job</td></tr>
+        <tr><td>GitHub environment</td><td>env-scoped secrets + the approval gate; rewrites the OIDC subject</td><td>jobs with <code>environment:</code></td></tr>
+        <tr><td>SSM Parameter Store / Secrets Manager</td><td>what the <b>app</b> needs at runtime</td><td>the ECS agent, via the <b>execution</b> role</td></tr>
+      </table>
+      </div>
+      <p><b>The secret value never passes through the pipeline. CI passes an ARN.</b></p>
+
+<pre><i># create out of band — NEVER in Terraform, state is plaintext</i>
+aws ssm put-parameter --name /app/prod/KEY --type SecureString --value V
+
+<i># in the container definition</i>
+<b>secrets</b> = [{ name = "APP_MESSAGE", <b>valueFrom</b> = "&lt;parameter arn&gt;" }]</pre>
+
+      <h3>Parameter Store vs Secrets Manager</h3>
+      <div class="scroll">
+      <table>
+        <tr><th></th><th>Parameter Store</th><th>Secrets Manager</th></tr>
+        <tr><td>cost</td><td>free (Standard)</td><td>~$0.40 per secret per month</td></tr>
+        <tr><td>rotation</td><td>none</td><td>built in, RDS integration</td></tr>
+        <tr><td>size</td><td>4 KB</td><td>64 KB</td></tr>
+      </table>
+      </div>
+      <p>Default to Parameter Store. Reach for Secrets Manager when you need rotation.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><b>The execution role fetches the secret, not the task role.</b> The execution role is the agent
+          pulling images and resolving <code>valueFrom</code>; the task role is what your code uses once running.</li>
+        <li>Scope <code>ssm:GetParameters</code> to the one parameter ARN. A customer-managed KMS key also needs <code>kms:Decrypt</code>.</li>
+        <li>A missing permission here fails at <b>task start</b>, not at apply — the stack goes green and nothing runs.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.aws.amazon.com &rarr; ECS specifying sensitive data</div>
+  </article>
+
+  <article class="card" id="rollback">
+    <header>
+      <h2>10 &mdash; Rollback</h2>
+      <div class="badges"><span class="badge asked">How do you undo a bad deploy?</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Three ways back, ranked</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Way</th><th>Time to good</th><th>Cost</th></tr>
+        <tr><td>revert the commit, rebuild</td><td>8&ndash;15 min</td><td><b>not reproducible</b> — unpinned <code>apt</code>/<code>npm</code> and moving base tags mean the same commit builds a different image. You are building something new during an incident.</td></tr>
+        <tr><td><code>update-service</code> by hand</td><td>~1&ndash;2 min</td><td><b>drift</b> — the next apply silently undoes it, and git has no record</td></tr>
+        <tr><td><b>re-deploy the previous digest through the pipeline</b></td><td>2&ndash;4 min</td><td>none worth naming — same path, state stays truthful, the run is the audit trail</td></tr>
+      </table>
+      </div>
+      <p>The sentence: <i>"we roll forward to a known-good immutable digest through the normal deploy path — we
+        don't rebuild during an incident, and we don't hand-edit the service."</i></p>
+
+      <h3>The button</h3>
+<pre>name: rollback
+on:
+  <b>workflow_dispatch:</b>
+    inputs:
+      image_digest: { description: "sha256:…", required: true, type: string }
+jobs:
+  rollback:
+    environment: prod
+    steps:
+      - ...creds, setup-terraform, init...
+      - run: terraform apply -auto-approve -var image_digest=<b>${{ inputs.image_digest }}</b></pre>
+      <p><b>No build job, deliberately.</b> And the Run&nbsp;workflow button only appears once the file is on the
+        <b>default branch</b> — GitHub reads <code>workflow_dispatch</code> from there.</p>
+
+      <h3>Let the platform catch it too</h3>
+<pre>resource "aws_ecs_service" "web" {
+  <b>deployment_circuit_breaker</b> { enable = true, <b>rollback = true</b> }
+  <b>wait_for_steady_state</b> = true
+}</pre>
+      <div class="scroll">
+      <table>
+        <tr><th>Setting</th><th>What it buys</th></tr>
+        <tr><td><code>enable</code></td><td>ECS stops retrying a failing deployment instead of grinding forever</td></tr>
+        <tr><td><code>rollback</code></td><td>it restores the previous task definition by itself</td></tr>
+        <tr><td><code>wait_for_steady_state</code></td><td>Terraform watches the deployment, so <b>CI goes red</b> instead of fire-and-forget</td></tr>
+      </table>
+      </div>
+      <p>Measured on a deliberately broken deploy: task start failure &rarr; <b>rollback decision in 9 s</b>,
+        steady state in 59 s, <b>zero requests affected</b>, workflow exit 1.</p>
+
+      <h3>Why prod never blinked</h3>
+      <p>Fargate defaults are <code>minimumHealthyPercent 100</code> / <code>maximumPercent 200</code>: the new
+        task starts <b>before</b> the old one stops, and the load balancer only routes to targets that pass
+        health checks. A task that cannot pull its image never registers. Set <code>minimumHealthyPercent</code>
+        to 0 and the same bad deploy becomes an outage.</p>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><b>Auto-rollback leaves Terraform describing the broken version.</b> ECS changed the service behind
+          your back, so the next <code>plan</code> shows a diff and the next apply re-ships the bad image.
+          <b>The incident isn't over until state and reality agree.</b></li>
+        <li>Feeding the plan the <i>bad</i> digest can report "no changes" while prod runs something else —
+          drift that looks like health.</li>
+        <li>An approval gate on the rollback path protects prod and <b>slows recovery</b>. Decide deliberately
+          which one you want at 3am.</li>
+        <li>If the app can't report its own commit, the page cannot prove which version is live. Wire a build arg
+          or a <code>/version</code> endpoint before you need it.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.aws.amazon.com &rarr; ECS deployment circuit breaker · registry.terraform.io &rarr; <code>aws_ecs_service</code></div>
+  </article>
+
   <article class="card" id="debug">
     <header>
-      <h2>06 — Debugging a red run</h2>
+      <h2>11 — Debugging a red run</h2>
       <div class="badges"><span class="badge">Discipline</span></div>
     </header>
     <div class="body">
@@ -668,9 +931,9 @@ gh run list --limit 6             <i># PR runs show the PR TITLE, not the commit
   </article>
 
   <footer>
-    <p>6 cards. Next: Terraform plan on a PR with the plan posted as a comment, apply on merge behind a manual
-      approval, deploying a new image to ECS from the pipeline, GitHub environments and Secrets Manager, and
-      rollback.</p>
+    <p>11 cards &mdash; the pipeline is end to end: PR plan, gated apply, deploy by digest, secrets, rollback.
+      Next: CloudWatch logs and retention, metrics and alarms, autoscaling a service, and a tagging and cost
+      strategy written as Terraform.</p>
   </footer>
 
   <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="aws.html">AWS &amp; Terraform cheat cards</a> · <a href="cka.html">CKA cheat cards</a> · <a href="cks.html">CKS cheat cards</a> · <a href="interview.html">DevOps interview bank</a></p>
