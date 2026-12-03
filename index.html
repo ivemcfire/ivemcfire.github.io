@@ -314,6 +314,33 @@
       />
       <div class="label">Posts</div>
 
+      <a href="posts/bms-gateway-k3s.html" class="post">
+        <div class="post-meta">December 2026 &middot; 7 min read</div>
+        <h2>
+          Letting a 5 EUR ESP32 into a Default-Deny Cluster
+        </h2>
+        <p>
+          Five LiFePO4 packs, five JK BMS, and an inverter that owns the RS485
+          bus &mdash; so the only way to per-cell data is Bluetooth, through a
+          5 EUR ESP32 that Home Assistant reaches from inside k3s. The
+          interesting part is not the battery. It is what a LAN device costs a
+          cluster: a single <code>/32</code> egress rule in a default-deny
+          namespace, 97 entities per pack hitting the recorder, and a
+          self-heal of mine that rebuilt five Bluetooth links every quarter
+          hour until the gateway sat there associated, holding its IP, and
+          answering no ARP at all. Measure first &mdash; the number that
+          solved it was already in the database.
+        </p>
+        <div class="tags">
+          <span class="tag">k3s</span>
+          <span class="tag">NetworkPolicy</span>
+          <span class="tag">Home Assistant</span>
+          <span class="tag">ESPHome</span>
+          <span class="tag">Observability</span>
+          <span class="tag">Optimization</span>
+        </div>
+      </a>
+
       <a href="posts/rb3-setlists.html" class="post">
         <div class="post-meta">September 2026 &middot; 6 min read</div>
         <h2>

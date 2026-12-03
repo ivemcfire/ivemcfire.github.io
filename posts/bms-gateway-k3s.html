@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Letting a 5 EUR ESP32 into a default-deny cluster &mdash; Ivalin's Lab</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Serif&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+          --bg: #0a0a0a;
+          --surface: #111;
+          --border: #222;
+          --text: #e0e0e0;
+          --text-dim: #777;
+          --accent: #ff6b35;
+          --accent-dim: #ff6b3522;
+          --mono: 'JetBrains Mono', monospace;
+          --serif: 'Instrument Serif', Georgia, serif;
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+          background: var(--bg);
+          color: var(--text);
+          font-family: var(--mono);
+          font-size: 15px;
+          line-height: 1.7;
+          min-height: 100vh;
+      }
+
+      .grain {
+          position: fixed;
+          top: 0; left: 0; right: 0; bottom: 0;
+          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+          pointer-events: none;
+          z-index: 100;
+      }
+
+      nav {
+          border-bottom: 1px solid var(--border);
+          padding: 1rem 2rem;
+          max-width: 800px;
+          margin: 0 auto;
+      }
+
+      nav a {
+          color: var(--text-dim);
+          text-decoration: none;
+          font-size: 0.8rem;
+          transition: color 0.2s;
+      }
+
+      nav a:hover { color: var(--accent); }
+
+      article {
+          max-width: 800px;
+          margin: 0 auto;
+          padding: 3rem 2rem 6rem;
+      }
+
+      article h1 {
+          font-family: var(--serif);
+          font-size: 2.8rem;
+          font-weight: 400;
+          line-height: 1.15;
+          margin-bottom: 0.5rem;
+          letter-spacing: -0.02em;
+      }
+
+      article > em:first-of-type {
+          display: block;
+          color: var(--text-dim);
+          font-size: 0.9rem;
+          margin-bottom: 2.5rem;
+          padding-bottom: 2rem;
+          border-bottom: 1px solid var(--border);
+      }
+
+      article h2 {
+          font-family: var(--serif);
+          font-size: 1.8rem;
+          font-weight: 400;
+          margin-top: 3rem;
+          margin-bottom: 1rem;
+          color: var(--text);
+      }
+
+      article h3 {
+          font-size: 1rem;
+          font-weight: 700;
+          margin-top: 2rem;
+          margin-bottom: 0.75rem;
+          color: var(--accent);
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+      }
+
+      article p {
+          margin-bottom: 1.2rem;
+          font-size: 0.88rem;
+      }
+
+      article a {
+          color: var(--accent);
+          text-decoration: none;
+          border-bottom: 1px solid var(--accent-dim);
+          transition: border-color 0.2s;
+      }
+
+      article a:hover {
+          border-bottom-color: var(--accent);
+      }
+
+      article strong {
+          color: #fff;
+          font-weight: 700;
+      }
+
+      article code {
+          background: var(--surface);
+          border: 1px solid var(--border);
+          padding: 0.15em 0.4em;
+          font-size: 0.85em;
+          font-family: var(--mono);
+          color: var(--accent);
+      }
+
+      .back-to-top {
+          position: fixed;
+          bottom: 2rem;
+          right: 2rem;
+          background: var(--accent);
+          color: #fff;
+          border: none;
+          width: 44px;
+          height: 44px;
+          font-size: 1.2rem;
+          cursor: pointer;
+          opacity: 0;
+          transition: opacity 0.3s;
+          z-index: 50;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+      }
+
+      .back-to-top.visible {
+          opacity: 1;
+      }
+
+      .back-to-top:hover {
+          background: #e55a2b;
+      }
+
+      .code-block {
+          position: relative;
+          margin: 1.5rem 0;
+      }
+
+      .code-block .copy-btn {
+          position: absolute;
+          top: 0.5rem;
+          right: 0.5rem;
+          background: var(--border);
+          border: 1px solid #333;
+          color: var(--text-dim);
+          padding: 0.3rem 0.7rem;
+          font-family: var(--mono);
+          font-size: 0.65rem;
+          cursor: pointer;
+          z-index: 10;
+          transition: all 0.2s;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+      }
+
+      .code-block .copy-btn:hover {
+          background: var(--accent);
+          color: #fff;
+          border-color: var(--accent);
+      }
+
+      .code-block .copy-btn.copied {
+          background: #2a9d4a;
+          border-color: #2a9d4a;
+          color: #fff;
+      }
+
+      article pre {
+          background: var(--surface);
+          border: 1px solid var(--border);
+          padding: 1.5rem;
+          padding-top: 2.5rem;
+          overflow-x: auto;
+          font-size: 0.8rem;
+          line-height: 1.6;
+          margin: 0;
+      }
+
+      article pre code {
+          background: none;
+          border: none;
+          padding: 0;
+          color: var(--text);
+          font-size: inherit;
+          user-select: text;
+      }
+
+      article blockquote {
+          border-left: 3px solid var(--accent);
+          padding: 0.75rem 1.5rem;
+          margin: 1.5rem 0;
+          background: var(--accent-dim);
+          color: var(--text-dim);
+          font-size: 0.85rem;
+      }
+
+      article blockquote p { margin-bottom: 0; }
+
+      article ul, article ol {
+          margin: 1rem 0 1.5rem 1.5rem;
+          font-size: 0.88rem;
+      }
+
+      article li {
+          margin-bottom: 0.5rem;
+      }
+
+      article img {
+          max-width: 100%;
+          height: auto;
+          border: 1px solid var(--border);
+          margin: 1.5rem 0;
+          display: block;
+      }
+
+      article .photo-caption {
+          font-size: 0.72rem;
+          color: var(--text-dim);
+          text-align: center;
+          margin-top: -1rem;
+          margin-bottom: 1.5rem;
+          font-style: italic;
+      }
+
+      article hr {
+          border: none;
+          border-top: 1px solid var(--border);
+          margin: 3rem 0;
+      }
+
+      article table {
+          width: 100%;
+          border-collapse: collapse;
+          margin: 1.5rem 0;
+          font-size: 0.82rem;
+      }
+
+      article th {
+          text-align: left;
+          padding: 0.6rem 1rem;
+          border-bottom: 2px solid var(--accent);
+          font-weight: 700;
+          text-transform: uppercase;
+          font-size: 0.7rem;
+          letter-spacing: 0.1em;
+          color: var(--text-dim);
+      }
+
+      article td {
+          padding: 0.6rem 1rem;
+          border-bottom: 1px solid var(--border);
+      }
+
+      footer {
+          border-top: 1px solid var(--border);
+          padding: 2rem;
+          max-width: 800px;
+          margin: 0 auto;
+          text-align: center;
+          color: var(--text-dim);
+          font-size: 0.75rem;
+      }
+
+      @media (max-width: 600px) {
+          article h1 { font-size: 1.8rem; }
+          article h2 { font-size: 1.4rem; }
+          article, nav { padding-left: 1.2rem; padding-right: 1.2rem; }
+          article pre { padding: 1rem; font-size: 0.72rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="grain"></div>
+    <nav><a href="/">&larr; IvalinLAB</a></nav>
+    <article>
+<h1>Letting a 5 EUR ESP32 into a default-deny cluster</h1>
+<p><em>Posted December 2026 &mdash; HomeLab series</em></p>
+<p><em>Five battery packs talk Bluetooth. The cluster talks NetworkPolicy. This is what it took to join them, and what it cost the cluster when I got it wrong.</em></p>
+<hr />
+<p><img alt="The bank, as the cluster sees it" src="../images/bms-gateway_small.jpg" /></p>
+<p><em>Five of five Bluetooth links holding, and the capacity-weighted bank figure available again — it needs all five packs, so it had been blank all morning. bms4 is the 670 Ah pack; the other four are about 290 Ah each, which is most of why the per-pack numbers look so uneven.</em></p>
+<hr />
+<p>My battery bank is five LiFePO4 packs, each with its own JK BMS. The Deye inverter is master of the RS485 bus they are daisy-chained on, so that bus is closed to me — two masters on one bus corrupt frames. Bluetooth is the only way to the per-cell data.</p>
+<p>So: one ESP32 holds a BLE link to each of the five packs and republishes everything over the ESPHome native API. Home Assistant runs in k3s on the control-plane node and consumes it. Which means a 5 EUR board on the LAN becomes a dependency of a workload inside the cluster, and that is where the DevOps part starts.</p>
+<h2>The namespace is default-deny, so the board needs a rule</h2>
+<p>Home Assistant's namespace denies everything by default. Integrations do not get the LAN — they get one host and one port, written down.</p>
+<p><img alt="NetworkPolicy" src="../images/bms-netpol.jpg" /></p>
+<p><em>Two policies matter here: <code>default-deny</code> with an empty pod selector, and the egress rule that names a single /32 and a single port. The ESP32 is 192.168.100.39, the ESPHome API is 6053.</em></p>
+<p>The Deye's own wifi logger has the same shape — 192.168.100.93 on 8899, nothing else. Problem, constraint, decision: the integrations need LAN access, the cluster policy is default-deny, so each device is added as an explicit /32 egress rule rather than opening the subnet. Trade-off is that a DHCP change breaks the integration silently — which is why both devices have static addresses.</p>
+<p>The API itself is plaintext, no encryption key. That is deliberate and it is not ideal: the bank sits in a locked room, the OTA password is the only auth on the box. A wifi SSID is a worse secret than a missing API key.</p>
+<h2>Home Assistant in k3s has no add-ons</h2>
+<p>Running HA as a container instead of the OS image means no ESPHome add-on, no builder UI. The firmware is built on the workstation in a rootless podman container and flashed over the air. In practice that is better — the YAML is in git next to the manifests that depend on it, and a flash is one command with a known image tag.</p>
+<p>The dashboards are the same story. Lovelace is in YAML mode, read from a ConfigMap. Reloader watches that ConfigMap and rolls the Deployment, so every dashboard tweak is a full HA restart. Convenient for GitOps, less convenient at 06:00 when you are moving one toggle.</p>
+<h2>What it cost the cluster</h2>
+<p>Five packs of about 97 entities each, republished every five seconds. That is a lot of state for a small cluster, and it lands in two places: the native API over wifi, and the recorder database on the control-plane node.</p>
+<p>The recorder was dealt with first — the eighty per-cell voltages are excluded, which took the write rate from ~208 state rows per minute to ~34. Excluding an entity kills its long-term statistics, so energy counters and anything used as a rate must never go on that list.</p>
+<p>The publish side I got wrong for a while, and the symptom was strange.</p>
+<h2>The box that was up but not reachable</h2>
+<p>One pack dropped its Bluetooth link and did not come back. I wrote an automatic relink. It ran every fifteen minutes, because with one pack always missing the condition was always true.</p>
+<p>Then the gateway stopped answering ARP. Not crashed. Not rebooted. Still associated, still holding 192.168.100.39, answering nothing — and no network means no OTA, so there was no way in. Its own wifi <code>reboot_timeout</code> rebooted it fifteen minutes later and that was the only thing that fixed it.</p>
+<p>Wifi and Bluetooth share one radio on an ESP32. Rebuilding five BLE links every quarter hour, on top of 97 entities per pack every five seconds, starves the wifi side. The automation was the load.</p>
+<h2>The optimization route</h2>
+<p>Measure first. The recorder already had the answer: five of five links for 71.7% of the gateway's first 10.6 hours. Not a dead pack — a ceiling.</p>
+<p>So, in order:</p>
+<ul>
+<li><strong>Recorder scope</strong> — drop the 80 per-cell voltages. ~208 to ~34 rows/min.</li>
+<li><strong>Publish rate</strong> — throttle 5s to 20s. Four times less API traffic and four times fewer writes. This is the one that mattered.</li>
+<li><strong>Remove the automatic relink</strong> — a self-heal that cannot heal must stop, not retry forever. Recovery is a restart button and a manual switch.</li>
+<li><strong>Next, if it regresses</strong> — a second ESP32 with the packs split three and two. Two radios instead of one.</li>
+</ul>
+<p><img alt="Home dashboard" src="../images/bms-home.jpg" /></p>
+<p><em>The row that matters is under Feeds on the right: BMS gateway, 5 packs. That line read 0 packs an hour earlier. The toggle at the bottom releases all five links, which is what the JK phone app needs before it can reach a pack.</em></p>
+<h2>Design decisions</h2>
+<ul>
+<li><strong>One /32 egress rule per device, not a subnet</strong> — a DHCP change breaks the integration silently, so both devices are static. Worth it to keep default-deny meaningful.</li>
+<li><strong>Plaintext ESPHome API, no encryption key</strong> — locked room, OTA password is the only auth. The wifi SSID is the weaker secret anyway.</li>
+<li><strong>Home Assistant as a container, not the OS image</strong> — no add-ons, so the firmware is built in podman and lives in git beside the manifests. Costs convenience, buys version control.</li>
+<li><strong>Dashboards in a ConfigMap with Reloader watching it</strong> — every tweak is a full HA restart. Good for GitOps, annoying at 06:00.</li>
+<li><strong>Per-cell voltages excluded from the recorder</strong> — 80 entities of noise. Excluding kills long-term statistics, so no energy counter can ever go on that list.</li>
+<li><strong>Publish every 20 s, not 5 s</strong> — four times less load, and the cell data does not change meaningfully in between.</li>
+<li><strong>No automatic relink</strong> — a self-heal that cannot heal must stop. Manual restart button instead.</li>
+<li><strong>One gateway, not two</strong> — the split 3 + 2 is the fallback if the throttle change regresses, not the first move.</li>
+</ul>
+<h2>Impact</h2>
+<ul>
+<li>five links holding: <strong>71.7% of 10.6 h</strong> at the old rate → <strong>96.7% of the first 19 minutes</strong> after the throttle change. Nineteen minutes is not a night, so treat it as early evidence, not a proof</li>
+<li>recorder write rate: ~208 → ~34 state rows per minute</li>
+<li>publish traffic: cut 4x, 5s → 20s throttle</li>
+<li>gateway unreachable: 17 minutes, and the cause was my own automation</li>
+<li>cluster-side blast radius: one namespace, one /32 egress rule</li>
+</ul>
+<h2>Cluster context</h2>
+<table><thead><tr><th>node</th><th>role</th><th>hardware</th></tr></thead><tbody>
+<tr><td>k3master (.52)</td><td>server, Home Assistant, monitoring</td><td>x86, 8 cores, 7.6 GB</td></tr>
+<tr><td>k3frigate (.56)</td><td>Frigate NVR</td><td>x86, onboard NIC</td></tr>
+<tr><td>jk-bms-gw (.39)</td><td>ESPHome BLE gateway</td><td>ESP32-32U + external antenna</td></tr>
+<tr><td>deye logger (.93)</td><td>inverter wifi stick</td><td>vendor, Modbus TCP 8899</td></tr>
+</tbody></table>
+<h2>Working with Claude Opus on this</h2>
+<p>I build this lab with Claude Opus and I do not hide it. Today was one session: reading the logs, the firmware changes, the rollback, the measurements, this post.</p>
+<p>The honest part of the story is that the self-heal which took the gateway off the network came out of that session too. So did the time-weighted number that proved there was never a broken pack. Same session, both.</p>
+<p>What I take from it is simple. The model is fast at the parts where I am slow — two hours of logs, a time-weighted availability figure, a lambda in a language I do not write daily. It is also exactly as capable as I am of shipping a fix before measuring. Deciding when to stop and revert is still my job, and that is the part worth practising.</p>
+<h2>The payoff</h2>
+<p>The interesting part was never the battery. It was that a 5 EUR board on the LAN gets treated like any other dependency: a static address, one egress rule, its firmware in git next to the manifests, and a publish rate that the cluster can actually carry.</p>
+<p>Measure before you fix. The number that solved this was already in the database an hour before I started guessing.</p>
+<p><em>Previous: &middot; <a href="k3s-leaked-goroutine.html">The Node Was Fine. k3s Was Eating Itself.</a> &middot; <a href="every-light-was-green.html">Every Light Was Green. The Cluster Was Dead.</a> &middot; <a href="frigate-migration.html">Frigate NVR Migration on k3s</a></em></p>
+</article>
+    <footer>Built with bare HTML and deployed on GitHub Pages.</footer>
+    <button
+      class="back-to-top"
+      onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+      title="Back to top"
+    >
+      &uarr;
+    </button>
+    <script>
+      const btn = document.querySelector(".back-to-top");
+      window.addEventListener("scroll", () => {
+        btn.classList.toggle("visible", window.scrollY > 400);
+      });
+
+      document.querySelectorAll("article pre").forEach((pre) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "code-block";
+        pre.parentNode.insertBefore(wrapper, pre);
+        wrapper.appendChild(pre);
+
+        const btn = document.createElement("button");
+        btn.className = "copy-btn";
+        btn.textContent = "Copy";
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const code = pre.querySelector("code") || pre;
+          navigator.clipboard.writeText(code.textContent).then(() => {
+            btn.textContent = "Copied!";
+            btn.classList.add("copied");
+            setTimeout(() => {
+              btn.textContent = "Copy";
+              btn.classList.remove("copied");
+            }, 2000);
+          });
+        });
+        wrapper.appendChild(btn);
+      });
+    </script>
+  </body>
+</html>
