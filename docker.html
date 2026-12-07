@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker Cheat Cards — Ivalin Ivanov</title>
+<meta name="description" content="Scan references for Docker: images, containers and layers; writing a Dockerfile for cache order, multi-stage builds and a non-root user; running and debugging a container; what buildx actually pushes to a registry; and tagging by commit SHA instead of latest.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Serif&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --surface: #111;
+    --surface-2: #161616;
+    --border: #222;
+    --border-bright: #2e2e2e;
+    --text: #e0e0e0;
+    --text-dim: #777;
+    --accent: #ff6b35;
+    --accent-dim: #ff6b3522;
+    --money: #d4a017;
+    --money-dim: #d4a01722;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: "Instrument Serif", Georgia, serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding-inline: 20px;
+    padding-block: 48px 96px;
+  }
+
+  header h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2.4rem, 8vw, 3.6rem);
+    line-height: 1.05;
+    margin: 0 0 12px;
+    text-wrap: balance;
+  }
+
+  .lede { color: var(--text-dim); max-width: 64ch; margin: 0 0 24px; }
+
+  .rule {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding-block: 14px;
+    margin-bottom: 40px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+
+  .rule b { color: var(--accent); }
+  .rule .m { color: var(--money); }
+
+  nav.index {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  nav.index a {
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    padding: 12px 14px;
+    font-size: 12.5px;
+  }
+
+  nav.index a:hover { background: var(--surface-2); color: var(--accent); }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .card {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 36px;
+    scroll-margin-top: 20px;
+  }
+
+  .card > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .card h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 1.7rem;
+    margin: 0;
+  }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .badge {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid var(--border-bright);
+    border-radius: 2px;
+    padding: 2px 8px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.asked { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .badge.bills { color: var(--money); border-color: var(--money); background: var(--money-dim); }
+
+  .body { padding: 18px; }
+
+  h3 {
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-weight: 700;
+    margin: 22px 0 8px;
+  }
+
+  .body > h3:first-child { margin-top: 0; }
+
+  pre {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  pre b { color: var(--accent); font-weight: 400; }
+  pre i { color: var(--text-dim); font-style: normal; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 12px; }
+  .scroll { overflow-x: auto; }
+
+  th, td {
+    text-align: left;
+    padding: 7px 12px 7px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th { color: var(--text-dim); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+  td code { color: var(--accent); overflow-wrap: anywhere; }
+
+  ul.gotchas { list-style: none; margin: 0 0 12px; padding: 0; }
+
+  ul.gotchas li {
+    padding-left: 14px;
+    border-left: 2px solid var(--accent);
+    margin-bottom: 8px;
+  }
+
+  ul.gotchas li.money { border-left-color: var(--money); }
+  ul.gotchas code { color: var(--accent); overflow-wrap: anywhere; }
+  ul.gotchas li.money code { color: var(--money); }
+
+  .docs {
+    border-top: 1px solid var(--border);
+    padding: 12px 18px;
+    color: var(--text-dim);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .docs b { color: var(--text); font-weight: 400; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+
+
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  * { box-sizing: border-box; }
+  .site-nav { margin-bottom: 36px; font-size: 12.5px; }
+  .site-nav a { color: var(--text-dim); text-decoration: none; }
+  .site-nav a:hover { color: var(--accent); }
+  footer a { color: var(--accent); }
+</style>
+<style>
+  .badge.trap { color: var(--money); border-color: var(--money); background: var(--money-dim); }
+  ul.gotchas li.trap { border-left-color: var(--money); }
+  ul.gotchas li.trap code { color: var(--money); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
+
+  <header>
+    <h1>Docker Cheat Cards</h1>
+    <p class="lede">Images, Dockerfiles, and the registry behaviour that actually breaks pipelines. A scan
+      reference, not a tutorial &mdash; the traps in here are ones I hit building a real build-and-deploy
+      pipeline.</p>
+  </header>
+
+  <div class="rule">
+    <b>ASKED</b> &mdash; the interview question this card answers.
+    <span class="m">TRAP</span> &mdash; something that has actually bitten me, with the error it produces.
+    Cards 01&ndash;03 are local Docker, 04&ndash;05 are what happens once a registry and a pipeline are involved.
+  </div>
+
+  <nav class="index" aria-label="Cards">
+    <a href="#nouns">01 &mdash; Images, containers, layers</a>
+    <a href="#dockerfile">02 &mdash; Writing a Dockerfile</a>
+    <a href="#run">03 &mdash; Running and debugging</a>
+    <a href="#buildx">04 &mdash; buildx and provenance</a>
+    <a href="#registry">05 &mdash; Registries and tagging</a>
+  </nav>
+
+  <article class="card" id="nouns">
+    <header>
+      <h2>01 &mdash; Images, containers, layers</h2>
+      <div class="badges"><span class="badge">Read first</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The nouns, as Kubernetes</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Docker</th><th>What it actually is</th><th>Kubernetes</th></tr>
+        <tr><td><b>image</b></td><td>immutable, read-only template &mdash; a stack of layers plus metadata</td><td>the thing in <code>image:</code></td></tr>
+        <tr><td><b>container</b></td><td>one instance of an image with a thin writable layer on top</td><td>roughly a container in a Pod</td></tr>
+        <tr><td><b>layer</b></td><td>the filesystem diff produced by <b>one</b> Dockerfile instruction; cached and shared between images</td><td>&mdash;</td></tr>
+        <tr><td><b>tag</b></td><td>a <b>movable</b> label pointing at a digest (<code>:e385977</code>, <code>:latest</code>)</td><td>&mdash;</td></tr>
+        <tr><td><b>digest</b></td><td><code>sha256:&hellip;</code> &mdash; the content hash. <b>Immutable.</b> Pin deploys to this</td><td>&mdash;</td></tr>
+        <tr><td><b>repository</b></td><td>all the tags/digests of one app inside a registry</td><td>&mdash;</td></tr>
+      </table>
+      </div>
+
+      <h3>The set</h3>
+<pre><b>docker images</b>                  <i># what is on this machine</i>
+<b>docker ps</b>                      <i># RUNNING containers only</i>
+<b>docker ps -a</b>                   <i># including stopped ones &mdash; they still exist</i>
+<b>docker system df</b>               <i># where the disk went</i>
+<b>docker rmi &lt;image&gt;</b>
+<b>docker rm &lt;container&gt;</b>
+<b>docker system prune -a</b>         <i># reclaim everything unused. Destructive, read it first</i></pre>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><code>docker ps</code> showing nothing does <b>not</b> mean nothing is there. A stopped
+          container still holds its writable layer and its logs &mdash; and its name, so a re-run fails with
+          <code>name is already in use</code>. <code>docker ps -a</code>.</li>
+        <li><b>A tag is a pointer and pointers move.</b> <code>:latest</code> cannot tell you what is running
+          and cannot be rolled back to. A digest can.</li>
+        <li><code>docker system df</code> is the answer to "why is my disk full" &mdash; build cache is usually
+          the largest line, and it is not shown by <code>docker images</code>.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.docker.com/get-started/docker-concepts &rarr; "Images" and "Containers"</div>
+  </article>
+
+  <article class="card" id="dockerfile">
+    <header>
+      <h2>02 &mdash; Writing a Dockerfile</h2>
+      <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Skeleton, in the order that matters</h3>
+<pre><b>FROM</b> node:22-alpine <b>AS</b> build     <i># pin a version, never :latest</i>
+<b>WORKDIR</b> /app
+<b>COPY</b> package*.json ./            <i># dependency MANIFEST first&hellip;</i>
+<b>RUN</b> npm ci --omit=dev
+<b>COPY</b> . .                         <i># &hellip;source LAST</i>
+
+<b>FROM</b> node:22-alpine              <i># stage 2: runtime only</i>
+<b>WORKDIR</b> /app
+<b>COPY</b> --from=build /app /app
+<b>ENV</b> PORT=8080
+<b>EXPOSE</b> 8080                      <i># documentation ONLY, publishes nothing</i>
+<b>USER</b> node                        <i># default is root</i>
+<b>CMD</b> ["node","server.js"]         <i># exec form, not a shell string</i></pre>
+
+      <h3>Why that order</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Rule</th><th>What it buys</th></tr>
+        <tr><td><code>COPY package*.json</code> <b>before</b> the source</td><td>the <code>npm ci</code> layer
+          stays cached, so a one-character code edit rebuilds in seconds instead of reinstalling every
+          dependency</td></tr>
+        <tr><td>multi-stage (<code>AS build</code> &rarr; second <code>FROM</code>)</td><td>compilers and dev
+          dependencies never reach the shipped image &mdash; smaller, and a smaller attack surface</td></tr>
+        <tr><td><code>USER node</code></td><td>the container does not run as root</td></tr>
+        <tr><td><code>.dockerignore</code></td><td>keeps <code>.git/</code>, <code>node_modules/</code> and
+          <code>.env</code> out of the build context entirely</td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><b>The default user is root</b> &mdash; it is the first finding any image scanner
+          reports, and the easiest one to fix.</li>
+        <li class="trap"><code>EXPOSE</code> opens nothing. Ports are published at <b>run</b> time with
+          <code>-p</code>, or by the task/Pod definition. Expecting <code>EXPOSE</code> to do it gives you
+          <b>connection refused</b>.</li>
+        <li>Every <code>RUN</code> is a layer, and deleting a file in a <b>later</b> layer does not shrink the
+          image &mdash; the bytes are still in the earlier one. Clean up inside the <b>same</b>
+          <code>RUN</code>.</li>
+        <li><code>CMD ["node","server.js"]</code> (exec form) makes your process PID 1 and lets it receive
+          <code>SIGTERM</code>. The shell form wraps it in <code>/bin/sh -c</code>, which swallows the signal
+          and makes shutdown a 10-second timeout.</li>
+        <li>Prefer <code>COPY</code> over <code>ADD</code>: <code>ADD</code> also unpacks archives and fetches
+          URLs, which is rarely what you meant.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.docker.com/reference/dockerfile &middot; docs.docker.com/build/cache</div>
+  </article>
+
+  <article class="card" id="run">
+    <header>
+      <h2>03 &mdash; Running and debugging</h2>
+      <div class="badges"><span class="badge trap">TRAP</span><span class="badge">Cost me time</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The set</h3>
+<pre><b>docker run --rm -p 8080:8080 img</b>        <i># FOREGROUND &mdash; you see the crash</i>
+<b>docker run -d --name web -p 8080:8080 img</b> <i># detached</i>
+<b>docker run --rm -e PORT=8080 img</b>        <i># one env var</i>
+<b>docker logs web</b>                        <i># what it said</i>
+<b>docker logs -f web</b>                     <i># follow</i>
+<b>docker exec -it web sh</b>                 <i># shell INSIDE a running container</i>
+<b>docker inspect web</b>                     <i># ports, mounts, env, exit code</i>
+<b>docker stop web &amp;&amp; docker rm web</b></pre>
+
+      <h3>What curl tells you</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Response</th><th>Meaning</th></tr>
+        <tr><td><b>connection refused</b></td><td>nothing listening, or no <code>-p</code> mapping at all</td></tr>
+        <tr><td><b>connection reset</b> / empty reply</td><td>the mapping <b>exists</b> &mdash; the process
+          inside is dead, crashed, or not bound yet</td></tr>
+        <tr><td><b>hangs, then times out</b></td><td>a packet was silently dropped &mdash; firewall, security
+          group, NetworkPolicy. Not Docker's fault</td></tr>
+        <tr><td><b>503</b></td><td>a load balancer is up with no healthy target behind it</td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><code>docker run -d</code> followed immediately by <code>curl</code> is a <b>race</b>
+          &mdash; it returns <code>connection reset by peer</code> because the process has not bound the port
+          yet. The same image in the <b>foreground</b> works fine. In a smoke test use
+          <code>curl --retry</code>; when debugging, drop <code>-d</code>.</li>
+        <li class="trap"><b><code>docker logs</code> BEFORE <code>docker rm -f</code>.</b> Removing the
+          container first destroys the only evidence you had.</li>
+        <li>App listening on <code>127.0.0.1</code> inside the container is unreachable from outside however you
+          map the port. It must bind <code>0.0.0.0</code>.</li>
+        <li><code>--rm</code> on throwaway runs, or you accumulate stopped containers and the name collides on
+          the next run.</li>
+        <li>Container exited and gone? <code>docker ps -a</code> for the exit code, then
+          <code>docker logs</code>. Exit 137 = killed (out of memory); 1 = the app itself failed.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.docker.com/reference/cli/docker/container/run &middot; &hellip;/logs</div>
+  </article>
+
+  <article class="card" id="buildx">
+    <header>
+      <h2>04 &mdash; buildx, provenance, and the three records</h2>
+      <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Build and push in one step</h3>
+<pre><b>docker buildx build \
+  --platform linux/amd64 \
+  -t $REGISTRY/ci-basics:$GITHUB_SHA \
+  --push .</b></pre>
+
+      <h3>What actually lands in the registry</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Record</th><th>Tagged?</th><th>Runnable?</th></tr>
+        <tr><td>child manifest &mdash; the real <code>linux/amd64</code> image</td><td>no</td><td>not as-is</td></tr>
+        <tr><td><b>attestation manifest</b> &mdash; provenance metadata (a JSON blob)</td><td>no</td><td><b>no</b></td></tr>
+        <tr><td>image index / manifest list &mdash; points at the others</td><td><b>yes</b></td><td><b>yes &mdash; this one</b></td></tr>
+      </table>
+      </div>
+
+      <h3>The trap this creates</h3>
+      <ul class="gotchas">
+        <li class="trap">All three are pushed within about <b>one second</b>, so any pipeline that resolves
+          "the image" by <b>newest push time</b> is a coin flip. Mine worked for weeks by luck of ordering.
+          Feed an attestation digest to a container runtime and the task cannot start.</li>
+        <li><b>The fix is to select by something stable &mdash; the tag &mdash; not by timestamp.</b> Only the
+          index carries one:
+<pre><b>aws ecr describe-images --repository-name ci-basics \
+  --query 'sort_by(imageDetails[?imageTags], &amp;imagePushedAt)[-1].imageDigest' \
+  --output text</b></pre></li>
+        <li>Or skip the lookup: <code>docker/build-push-action</code> outputs
+          <code>steps.build.outputs.digest</code>, which is already the index digest. Hand that straight to the
+          deploy step and nothing has to guess.</li>
+        <li><code>--provenance=false</code> suppresses the attestation entirely. Fine for a lab; you are giving
+          up supply-chain metadata that a DevSecOps reviewer will ask about.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.docker.com/build/metadata/attestations &middot; docs.docker.com/build/ci/github-actions</div>
+  </article>
+
+  <article class="card" id="registry">
+    <header>
+      <h2>05 &mdash; Registries: tag by SHA, never latest</h2>
+      <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Logging in to ECR (Elastic Container Registry)</h3>
+<pre><b>aws ecr get-login-password --region eu-west-1 \
+  | docker login --username AWS --password-stdin \
+      &lt;account&gt;.dkr.ecr.eu-west-1.amazonaws.com</b></pre>
+      <ul class="gotchas">
+        <li>That password is a <b>12-hour token</b>, not a stored credential. It is why CI logs in on every run.</li>
+        <li><code>ecr:GetAuthorizationToken</code> must be <code>Resource = "*"</code> &mdash; the operation acts
+          on the <b>registry</b>, not on a repository, so no repository ARN can authorise it. The resource you
+          name has to match the thing the operation acts on.</li>
+      </ul>
+
+      <h3>Tagging</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Tag</th><th>Verdict</th></tr>
+        <tr><td><code>:$GITHUB_SHA</code> &mdash; the commit</td><td><b>yes</b> &mdash; every image traces to
+          exactly one commit, and any past one can be redeployed</td></tr>
+        <tr><td><code>:latest</code></td><td><b>no</b> &mdash; cannot tell you what is running, cannot be
+          rolled back to</td></tr>
+        <tr><td>deploy by <code>@sha256:&hellip;</code></td><td><b>best</b> &mdash; immutable; the tag cannot be
+          moved under a running service</td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap">Terraform <code>destroy</code> on a repository holding images <b>fails</b> unless the
+          resource sets <code>force_delete = true</code> &mdash; same shape as a versioned S3 bucket needing
+          <code>force_destroy</code>.</li>
+        <li>If the registry must survive the app stack, make it a <code>data</code> source in that stack rather
+          than a managed resource &mdash; otherwise a teardown deletes your rollback targets.</li>
+        <li class="money">Untagged child and attestation records accumulate silently. A lifecycle policy that
+          expires untagged images after N days keeps storage flat; ECR's free tier is 500 MB/month.</li>
+        <li>A <b>registry</b> holds repositories; a <b>repository</b> holds tags and digests. The login is
+          per-registry, the permissions are usually per-repository.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECR &rarr; "Private registry authentication", "Lifecycle policies"</div>
+  </article>
+  <footer>
+    <p>Five cards &mdash; local Docker, then the registry. The AWS side of ECR and ECS is on the
+      <a href="aws.html">AWS page</a>; the pipeline that builds and pushes for you is on the
+      <a href="cicd.html">CI/CD page</a>.</p>
+  </footer>
+
+  <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="cka.html">CKA cheat cards</a> &middot; <a href="cks.html">CKS cheat cards</a> &middot; <a href="aws.html">AWS cheat cards</a> &middot; <a href="terraform.html">Terraform cheat cards</a> &middot; <a href="cicd.html">CI/CD cheat cards</a> &middot; <a href="linux.html">Linux cheat cards</a> &middot; <a href="git.html">Git &amp; gh cheat cards</a> &middot; <a href="interview.html">DevOps interview bank</a></p>
+
+</div>
+</body>
+</html>
