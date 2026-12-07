@@ -291,11 +291,13 @@
       </div>
       <nav class="navbar">
         <div class="nav-main">
-          <a href="#" id="random-post">Blog</a>
           <a href="cka.html">CKA</a>
           <a href="cks.html">CKS</a>
           <a href="aws.html">AWS</a>
+          <a href="terraform.html">Terraform</a>
           <a href="cicd.html">CI/CD</a>
+          <a href="linux.html">Linux</a>
+          <a href="git.html">Git</a>
           <a href="interview.html">DevOps</a>
         </div>
         <div class="links">
@@ -631,15 +633,6 @@
       const btn = document.querySelector(".back-to-top");
       window.addEventListener("scroll", () => {
         btn.classList.toggle("visible", window.scrollY > 400);
-      });
-
-      // Blog tab: jump to a random post from the cards listed below.
-      document.getElementById("random-post").addEventListener("click", (e) => {
-        e.preventDefault();
-        const posts = document.querySelectorAll('a.post[href^="posts/"]');
-        if (!posts.length) return;
-        const pick = posts[Math.floor(Math.random() * posts.length)];
-        window.location.href = pick.getAttribute("href");
       });
     </script>
   </body>

@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git &amp; gh Cheat Cards — Ivalin Ivanov</title>
+<meta name="description" content="Scan references for git and the GitHub CLI as used every working day: the commit loop, choosing an undo command by what you want back, branches and remotes, the pull request and workflow loop, and what never belongs in a commit.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Serif&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --surface: #111;
+    --surface-2: #161616;
+    --border: #222;
+    --border-bright: #2e2e2e;
+    --text: #e0e0e0;
+    --text-dim: #777;
+    --accent: #ff6b35;
+    --accent-dim: #ff6b3522;
+    --money: #d4a017;
+    --money-dim: #d4a01722;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: "Instrument Serif", Georgia, serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding-inline: 20px;
+    padding-block: 48px 96px;
+  }
+
+  header h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2.4rem, 8vw, 3.6rem);
+    line-height: 1.05;
+    margin: 0 0 12px;
+    text-wrap: balance;
+  }
+
+  .lede { color: var(--text-dim); max-width: 64ch; margin: 0 0 24px; }
+
+  .rule {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding-block: 14px;
+    margin-bottom: 40px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+
+  .rule b { color: var(--accent); }
+  .rule .m { color: var(--money); }
+
+  nav.index {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  nav.index a {
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    padding: 12px 14px;
+    font-size: 12.5px;
+  }
+
+  nav.index a:hover { background: var(--surface-2); color: var(--accent); }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .card {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 36px;
+    scroll-margin-top: 20px;
+  }
+
+  .card > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .card h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 1.7rem;
+    margin: 0;
+  }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .badge {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid var(--border-bright);
+    border-radius: 2px;
+    padding: 2px 8px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.asked { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .badge.bills { color: var(--money); border-color: var(--money); background: var(--money-dim); }
+
+  .body { padding: 18px; }
+
+  h3 {
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-weight: 700;
+    margin: 22px 0 8px;
+  }
+
+  .body > h3:first-child { margin-top: 0; }
+
+  pre {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  pre b { color: var(--accent); font-weight: 400; }
+  pre i { color: var(--text-dim); font-style: normal; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 12px; }
+  .scroll { overflow-x: auto; }
+
+  th, td {
+    text-align: left;
+    padding: 7px 12px 7px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th { color: var(--text-dim); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+  td code { color: var(--accent); overflow-wrap: anywhere; }
+
+  ul.gotchas { list-style: none; margin: 0 0 12px; padding: 0; }
+
+  ul.gotchas li {
+    padding-left: 14px;
+    border-left: 2px solid var(--accent);
+    margin-bottom: 8px;
+  }
+
+  ul.gotchas li.money { border-left-color: var(--money); }
+  ul.gotchas code { color: var(--accent); overflow-wrap: anywhere; }
+  ul.gotchas li.money code { color: var(--money); }
+
+  .docs {
+    border-top: 1px solid var(--border);
+    padding: 12px 18px;
+    color: var(--text-dim);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .docs b { color: var(--text); font-weight: 400; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+
+
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  * { box-sizing: border-box; }
+  .site-nav { margin-bottom: 36px; font-size: 12.5px; }
+  .site-nav a { color: var(--text-dim); text-decoration: none; }
+  .site-nav a:hover { color: var(--accent); }
+  footer a { color: var(--accent); }
+</style>
+<style>
+  .badge.trap { color: var(--money); border-color: var(--money); background: var(--money-dim); }
+  ul.gotchas li.trap { border-left-color: var(--money); }
+  ul.gotchas li.trap code { color: var(--money); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
+
+  <header>
+    <h1>Git &amp; gh Cheat Cards</h1>
+    <p class="lede">The git and <code>gh</code> commands I type every working day, plus the undo table I reach for when something has gone wrong. A scan reference, not a tutorial.</p>
+  </header>
+
+  <div class="rule">
+    <b>ASKED</b> &mdash; the interview question this card answers.
+    <span class="m">TRAP</span> &mdash; something that has actually bitten me, with the error it produces.
+    Five cards: the commit loop, undo, branches and remotes, the <code>gh</code> pipeline loop, and what never gets committed.
+  </div>
+
+  <nav class="index" aria-label="Cards">
+    <a href="#daily">01 &mdash; The daily loop</a>
+    <a href="#undo">02 &mdash; Undo</a>
+    <a href="#branches">03 &mdash; Branches and remotes</a>
+    <a href="#gh">04 &mdash; gh: the pipeline loop</a>
+    <a href="#never">05 &mdash; Never commit this</a>
+  </nav>
+
+  <article class="card" id="daily">
+    <header>
+      <h2>01 &mdash; The daily loop</h2>
+      <div class="badges"><span class="badge">Every session</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The loop</h3>
+<pre><b>git status</b>                     <i># the one you run constantly</i>
+<b>git diff</b>                       <i># unstaged changes</i>
+<b>git diff --staged</b>              <i># what the commit will actually contain</i>
+<b>git add -A</b>                     <i># stage everything changed</i>
+<b>git add -p</b>                     <i># stage hunk by hunk, answer y/n</i>
+<b>git commit -m "msg"</b>
+<b>git log --oneline -10</b>          <i># recent history, compact</i>
+<b>git show HEAD</b>                  <i># exactly what the last commit contained</i></pre>
+
+      <h3>Use case</h3>
+      <ul class="gotchas">
+        <li><code>git add -p</code> is how a debug <code>console.log</code> stays out of the commit while the
+          real change goes in.</li>
+        <li>Read the diff in the editor's <b>Source Control</b> pane, not with <code>cat</code> &mdash;
+          side-by-side is the surface a human actually reviews on.</li>
+      </ul>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><code>git diff</code> shows <b>nothing</b> once a file is staged. That is not "my
+          change vanished" &mdash; it's <code>git diff --staged</code>.</li>
+        <li>A commit message in the imperative ("fix plan digest", not "fixed") &mdash; it completes the
+          sentence "this commit will&hellip;".</li>
+        <li>One logical change per commit. A commit that touches retention <b>and</b> a workflow bug is
+          fine if they ship together; a commit that touches nine unrelated things cannot be reverted.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>git-diff</code>, <code>git-add</code> ("--patch")</div>
+  </article>
+
+  <article class="card" id="undo">
+    <header>
+      <h2>02 &mdash; Undo</h2>
+      <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Pick by what you want back</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>What you want</th><th>Command</th></tr>
+        <tr><td>drop my unstaged edits to one file</td><td><code>git restore &lt;file&gt;</code></td></tr>
+        <tr><td>unstage it but keep the edit</td><td><code>git restore --staged &lt;file&gt;</code></td></tr>
+        <tr><td>park everything, come back later</td><td><code>git stash</code> &hellip; <code>git stash pop</code></td></tr>
+        <tr><td>undo the last commit, keep changes <b>staged</b></td><td><code>git reset --soft HEAD~1</code></td></tr>
+        <tr><td>undo the last commit, keep changes <b>unstaged</b></td><td><code>git reset HEAD~1</code></td></tr>
+        <tr><td>throw the last commit away entirely</td><td><code>git reset --hard HEAD~1</code></td></tr>
+        <tr><td>undo a commit that is <b>already pushed</b></td><td><code>git revert &lt;sha&gt;</code></td></tr>
+        <tr><td>I destroyed something and need it back</td><td><code>git reflog</code>, then
+          <code>git reset --hard &lt;sha&gt;</code></td></tr>
+      </table>
+      </div>
+
+      <h3>restore vs. editing it out by hand</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Use</th><th>When</th></tr>
+        <tr><td><code>git restore &lt;file&gt;</code></td><td>you want <b>all</b> your changes to that file gone
+          &mdash; restores the committed version exactly, no chance of fat-fingering</td></tr>
+        <tr><td>edit + save</td><td>you want to keep <b>some</b> of your changes and drop one bad line</td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><code>git restore</code> and <code>reset --hard</code> delete uncommitted work with
+          <b>no undo</b>. Nothing in the reflog saves an edit that was never committed.</li>
+        <li class="trap">Never <code>reset --hard</code> a branch other people have pulled &mdash; it rewrites
+          history and forces everyone else to recover. <code>revert</code> instead: it adds a new commit that
+          cancels the old one, so history stays append-only.</li>
+        <li><code>git stash</code> is easy to forget about. <code>git stash list</code> occasionally.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>git-restore</code>, <code>git-revert</code>, <code>git-reflog</code></div>
+  </article>
+
+  <article class="card" id="branches">
+    <header>
+      <h2>03 &mdash; Branches and remotes</h2>
+      <div class="badges"><span class="badge trap">TRAP</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The set</h3>
+<pre><b>git switch -c feature-x</b>        <i># CREATE a branch and move to it</i>
+<b>git switch main</b>               <i># move to one that already exists</i>
+<b>git switch -</b>                  <i># back to the previous branch</i>
+<b>git branch -vv</b>                <i># local branches + their upstreams</i>
+<b>git fetch</b>                     <i># update remote-tracking refs, change nothing local</i>
+<b>git pull --ff-only</b>            <i># update, refuse to invent a merge commit</i>
+<b>git push -u origin feature-x</b>  <i># FIRST push, sets upstream</i>
+<b>git push</b>                      <i># every push after that</i></pre>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><b><code>switch -c</code> creates, plain <code>switch</code> does not.</b>
+          <code>git switch new-name</code> on a branch that doesn't exist yet gives
+          <code>invalid reference</code>. This is the single most common one.</li>
+        <li class="trap"><code>git pull --ff-only</code> can print <code>3e7d0ee..e385977 main -&gt;
+          origin/main</code> and then <b><code>Already up to date</code></b> in the same breath. That is not a
+          contradiction: it updated the stale <b>remote-tracking pointer</b>, and your branch already contained
+          those commits. Nothing is wrong.</li>
+        <li><code>--ff-only</code> is the safe default. A plain <code>pull</code> can silently create a merge
+          commit, which is how a clean branch ends up with someone else's history inside it.</li>
+        <li><code>-u</code> is only needed once per branch. After that the upstream is recorded, which is what
+          <code>git branch -vv</code> shows you.</li>
+        <li>Branch from an <b>up-to-date</b> base: <code>git switch main</code> &rarr;
+          <code>git pull --ff-only</code> &rarr; <code>git switch -c&hellip;</code>. Branching off a stale main
+          is where surprise conflicts come from.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>git-switch</code>, <code>git-pull</code> ("--ff-only")</div>
+  </article>
+
+  <article class="card" id="gh">
+    <header>
+      <h2>04 &mdash; gh: the pipeline loop</h2>
+      <div class="badges"><span class="badge">Daily</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The set</h3>
+<pre><b>gh auth status</b>                 <i># am I logged in, and with which scopes</i>
+<b>gh pr create --fill</b>            <i># open the PR, reusing the commit message</i>
+<b>gh pr view</b>                     <i># title, body, state, in the terminal</i>
+<b>gh pr view --web</b>               <i># open it in the browser &mdash; usually what you want</i>
+<b>gh pr checks</b>                   <i># pass/fail per required check</i>
+<b>gh run list --limit 5</b>          <i># recent workflow runs</i>
+<b>gh run view &lt;id&gt; --log-failed</b>  <i># only the failing step's log</i>
+<b>gh run watch</b>                   <i># block until the current run finishes</i></pre>
+
+      <h3>Which surface for which question</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Question</th><th>Go to</th></tr>
+        <tr><td>what does this PR change</td><td>the PR page &mdash; <b>Files changed</b> tab</td></tr>
+        <tr><td>why is the run red</td><td>the <b>Actions</b> tab, click the red step</td></tr>
+        <tr><td>what did the Terraform plan say</td><td>the PR <b>comment</b> &mdash; it's the durable artifact;
+          <code>plan.txt</code> dies with the runner</td></tr>
+        <tr><td>repo secrets, variables, environments, rulesets</td><td>repo <b>Settings</b></td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><code>gh</code> is for <b>firing</b> things and for quick status. <b>Reading</b> a diff, a log or a
+          plan comment is faster in the browser &mdash; that's the surface the job uses too.</li>
+        <li class="trap">A command that fails with a permissions error is usually a <b>token scope</b> problem,
+          not a syntax problem. <code>gh auth status</code> first.</li>
+        <li><code>--fill</code> only works if the commit message is worth reading. Weak commit message &rarr;
+          weak PR title.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> cli.github.com/manual &rarr; <code>gh pr</code>, <code>gh run</code></div>
+  </article>
+
+  <article class="card" id="never">
+    <header>
+      <h2>05 &mdash; Never commit this</h2>
+      <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The list</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Path</th><th>Commit it?</th><th>Why</th></tr>
+        <tr><td><code>.terraform/</code></td><td><b>never</b></td><td>downloaded provider binaries &mdash;
+          769 MB in one real case, and GitHub rejects any single file over 100 MB</td></tr>
+        <tr><td><code>.terraform.lock.hcl</code></td><td><b>always</b></td><td>pins provider versions; this is
+          the one people get backwards</td></tr>
+        <tr><td><code>*.tfstate</code>, <code>*.tfstate.backup</code></td><td><b>never</b></td><td>contains
+          resource attributes <b>in plaintext</b>, including generated passwords. Use remote state.</td></tr>
+        <tr><td><code>.env</code>, <code>credentials</code>, <code>*.pem</code>, <code>kubeconfig</code></td>
+            <td><b>never</b></td><td>credentials</td></tr>
+        <tr><td><code>node_modules/</code></td><td>never</td><td>reinstallable from
+          <code>package-lock.json</code></td></tr>
+        <tr><td><code>plan.txt</code> and other build output</td><td>never</td><td>generated; the PR comment is
+          the durable copy</td></tr>
+      </table>
+      </div>
+
+      <h3>Not a secret, despite looking like one</h3>
+      <ul class="gotchas">
+        <li>An <b>account ID</b> or a <b>role ARN</b> in a public workflow file is an <b>identifier, not a
+          credential</b>. Nobody can assume that role without a trust policy that names their repository. The
+          only real cost is reconnaissance value.</li>
+      </ul>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><b>Git history is forever.</b> Deleting a leaked secret in a later commit does not
+          remove it &mdash; it's still in the history of a public repo. <b>Rotate the credential</b>; treat the
+          scrub as cosmetic.</li>
+        <li><code>git status</code> before every commit catches most of this. <code>.gitignore</code> catches
+          the rest, and it has to exist <b>before</b> the first commit of that path.</li>
+        <li>Already tracked when you add it to <code>.gitignore</code>? The ignore does nothing &mdash;
+          <code>git rm --cached &lt;path&gt;</code> to untrack it first.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> git-scm.com/docs/gitignore · docs.github.com &rarr; "Removing sensitive data from a repository"</div>
+  </article>
+
+  <footer>
+    <p>Five cards &mdash; the git half of the daily job. Shell navigation, searching and quoting live on the Linux page.</p>
+  </footer>
+
+  <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="cka.html">CKA cheat cards</a> &middot; <a href="cks.html">CKS cheat cards</a> &middot; <a href="aws.html">AWS cheat cards</a> &middot; <a href="terraform.html">Terraform cheat cards</a> &middot; <a href="cicd.html">CI/CD cheat cards</a> &middot; <a href="linux.html">Linux cheat cards</a> &middot; <a href="interview.html">DevOps interview bank</a></p>
+
+</div>
+</body>
+</html>

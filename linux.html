@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux Cheat Cards — Ivalin Ivanov</title>
+<meta name="description" content="Scan references for the shell commands used every working day: navigation and inspection, finding things by name and by content, reading files and following logs, quoting and paste traps, and when to scroll output instead of filtering it.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Instrument+Serif&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --surface: #111;
+    --surface-2: #161616;
+    --border: #222;
+    --border-bright: #2e2e2e;
+    --text: #e0e0e0;
+    --text-dim: #777;
+    --accent: #ff6b35;
+    --accent-dim: #ff6b3522;
+    --money: #d4a017;
+    --money-dim: #d4a01722;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: "Instrument Serif", Georgia, serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding-inline: 20px;
+    padding-block: 48px 96px;
+  }
+
+  header h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(2.4rem, 8vw, 3.6rem);
+    line-height: 1.05;
+    margin: 0 0 12px;
+    text-wrap: balance;
+  }
+
+  .lede { color: var(--text-dim); max-width: 64ch; margin: 0 0 24px; }
+
+  .rule {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding-block: 14px;
+    margin-bottom: 40px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+
+  .rule b { color: var(--accent); }
+  .rule .m { color: var(--money); }
+
+  nav.index {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  nav.index a {
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    padding: 12px 14px;
+    font-size: 12.5px;
+  }
+
+  nav.index a:hover { background: var(--surface-2); color: var(--accent); }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .card {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 36px;
+    scroll-margin-top: 20px;
+  }
+
+  .card > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .card h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 1.7rem;
+    margin: 0;
+  }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .badge {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid var(--border-bright);
+    border-radius: 2px;
+    padding: 2px 8px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.asked { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .badge.bills { color: var(--money); border-color: var(--money); background: var(--money-dim); }
+
+  .body { padding: 18px; }
+
+  h3 {
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-weight: 700;
+    margin: 22px 0 8px;
+  }
+
+  .body > h3:first-child { margin-top: 0; }
+
+  pre {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  pre b { color: var(--accent); font-weight: 400; }
+  pre i { color: var(--text-dim); font-style: normal; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 12px; }
+  .scroll { overflow-x: auto; }
+
+  th, td {
+    text-align: left;
+    padding: 7px 12px 7px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th { color: var(--text-dim); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+  td code { color: var(--accent); overflow-wrap: anywhere; }
+
+  ul.gotchas { list-style: none; margin: 0 0 12px; padding: 0; }
+
+  ul.gotchas li {
+    padding-left: 14px;
+    border-left: 2px solid var(--accent);
+    margin-bottom: 8px;
+  }
+
+  ul.gotchas li.money { border-left-color: var(--money); }
+  ul.gotchas code { color: var(--accent); overflow-wrap: anywhere; }
+  ul.gotchas li.money code { color: var(--money); }
+
+  .docs {
+    border-top: 1px solid var(--border);
+    padding: 12px 18px;
+    color: var(--text-dim);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .docs b { color: var(--text); font-weight: 400; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+
+
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  * { box-sizing: border-box; }
+  .site-nav { margin-bottom: 36px; font-size: 12.5px; }
+  .site-nav a { color: var(--text-dim); text-decoration: none; }
+  .site-nav a:hover { color: var(--accent); }
+  footer a { color: var(--accent); }
+</style>
+<style>
+  .badge.trap { color: var(--money); border-color: var(--money); background: var(--money-dim); }
+  ul.gotchas li.trap { border-left-color: var(--money); }
+  ul.gotchas li.trap code { color: var(--money); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
+
+  <header>
+    <h1>Linux Cheat Cards</h1>
+    <p class="lede">The shell commands I actually type every working day, and the traps that have cost me real time. Not a tutorial &mdash; a scan reference. Commands, tables, the gotcha, the docs path.</p>
+  </header>
+
+  <div class="rule">
+    <b>ASKED</b> &mdash; the interview question this card answers.
+    <span class="m">TRAP</span> &mdash; something that has actually bitten me, with the error it produces.
+    Five cards: navigation, searching, reading output, quoting, and the interactive-versus-automation split.
+  </div>
+
+  <nav class="index" aria-label="Cards">
+    <a href="#nav">01 &mdash; Where am I, what's here</a>
+    <a href="#find">02 &mdash; Finding things</a>
+    <a href="#read">03 &mdash; Reading files and logs</a>
+    <a href="#quoting">04 &mdash; Quoting and paste traps</a>
+    <a href="#scroll">05 &mdash; Scroll, don't filter</a>
+  </nav>
+
+  <article class="card" id="nav">
+    <header>
+      <h2>01 &mdash; Where am I, what's here</h2>
+      <div class="badges"><span class="badge">Read first</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The set</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Command</th><th>Use</th></tr>
+        <tr><td><code>pwd</code></td><td>where am I &mdash; run it before anything destructive</td></tr>
+        <tr><td><code>cd</code></td><td>no argument = straight to <code>$HOME</code></td></tr>
+        <tr><td><code>cd -</code></td><td>jump back to the previous directory; run it twice and you're back</td></tr>
+        <tr><td><code>cd ..</code> / <code>cd ../..</code></td><td>up one / up two</td></tr>
+        <tr><td><code>ls -la</code></td><td>everything incl. dotfiles, with permissions</td></tr>
+        <tr><td><code>ls -lat</code></td><td>same, newest first &mdash; "what did I just touch"</td></tr>
+        <tr><td><code>du -sh *</code></td><td>size of each thing here &mdash; finds the 769 MB directory</td></tr>
+        <tr><td><code>df -h</code></td><td>is the disk full (the answer to half of all "it broke")</td></tr>
+        <tr><td><code>command -v tool</code></td><td>is it installed, and which path wins</td></tr>
+      </table>
+      </div>
+
+      <h3>Use case</h3>
+      <ul class="gotchas">
+        <li>Before <code>git push</code>: <code>pwd</code> + <code>git status</code>. Wrong repo is a
+          two-second check and a twenty-minute cleanup.</li>
+        <li>A command "not found" that you know is installed &rarr; <code>command -v</code>. Usually
+          <code>~/.local/bin</code> is not on <code>$PATH</code> for that shell.</li>
+      </ul>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li><b>Tab completion is the navigation tool.</b> Typing full paths by hand is how you end up in the
+          wrong directory.</li>
+        <li class="trap">A <b>quoted tilde</b> is a literal character, not <code>$HOME</code>.
+          <code>mkdir "~/aws-lab"</code> creates a directory actually named <code>~</code> in the current folder.
+          Leave the tilde unquoted.</li>
+        <li>When a lab spans two directories, open the <b>parent</b> in the editor
+          (<code>code ~/aws-lab</code>), not <code>code .</code> &mdash; otherwise half the files are invisible.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> <code>man bash</code> &rarr; "Shell Builtin Commands" · <code>man ls</code></div>
+  </article>
+
+  <article class="card" id="find">
+    <header>
+      <h2>02 &mdash; Finding things</h2>
+      <div class="badges"><span class="badge asked">ASKED</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Two tools, two questions</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Question</th><th>Tool</th></tr>
+        <tr><td>I know the <b>name</b> (or part of it)</td><td><code>find</code></td></tr>
+        <tr><td>I know what's <b>inside</b> it</td><td><code>grep -rn</code></td></tr>
+      </table>
+      </div>
+
+      <h3>The set</h3>
+<pre><b>find . -name '*.tf'</b>                  <i># by name, recursive, from here down</i>
+<b>find . -type d -name 'infra*'</b>        <i># directories only</i>
+<b>find . -name '*.log' -mtime -1</b>      <i># modified in the last 24 h</i>
+<b>grep -rn 'retention_in_days' .</b>      <i># by content, with file:line</i>
+<b>grep -rn --include='*.yml' 'OIDC' .</b> <i># by content, one file type</i>
+<b>grep -ril 'password' .</b>              <i># case-insensitive, filenames only</i>
+<b>grep -c 'ERROR' app.log</b>             <i># just the count</i></pre>
+
+      <h3>Use case</h3>
+      <ul class="gotchas">
+        <li>"Where is this value actually set?" &rarr; <code>grep -rn</code>. The
+          <code>file:line</code> output is clickable in VS Code, which turns a search into an open editor.</li>
+        <li>Pre-push secret sweep &rarr; <code>grep -rni 'secret\|password\|token' .</code> before the commit,
+          every time, on a public repo.</li>
+      </ul>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><b>Quote the pattern.</b> Unquoted <code>*.tf</code> is expanded by the shell before
+          <code>find</code> ever sees it, so it matches against the current directory instead of recursing.</li>
+        <li><code>grep</code> without <code>-r</code> needs a file; with <code>-r</code> it needs a
+          <b>directory</b> &mdash; the trailing <code>.</code> is not optional.</li>
+        <li><code>grep -rn</code> walks into <code>.git/</code> and <code>node_modules/</code> too.
+          <code>--include</code> or <code>--exclude-dir</code> when the noise drowns the answer.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> <code>man find</code> &rarr; EXPRESSION · <code>man grep</code> &rarr; "-r, --recursive"</div>
+  </article>
+
+  <article class="card" id="read">
+    <header>
+      <h2>03 &mdash; Reading files and logs</h2>
+      <div class="badges"><span class="badge asked">ASKED</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The set</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Command</th><th>Use</th></tr>
+        <tr><td><code>head -n 20 file</code></td><td>the top &mdash; headers, shebang, YAML front matter</td></tr>
+        <tr><td><code>tail -n 50 file</code></td><td>the end &mdash; where the error is</td></tr>
+        <tr><td><code>tail -f file</code></td><td>follow live; <code>Ctrl-C</code> to stop</td></tr>
+        <tr><td><code>tail -F file</code></td><td>follow live <b>and survive rotation</b></td></tr>
+        <tr><td><code>less file</code></td><td>page it: <code>/word</code> search, <code>n</code> next,
+          <code>G</code> end, <code>g</code> top, <code>q</code> quit</td></tr>
+        <tr><td><code>wc -l file</code></td><td>how big is this before I open it</td></tr>
+        <tr><td><code>journalctl -u svc -f</code></td><td>follow one systemd unit</td></tr>
+        <tr><td><code>journalctl -t tag --since '1 hour ago'</code></td><td>by syslog tag, time-bounded</td></tr>
+      </table>
+      </div>
+
+      <h3>Use case</h3>
+      <ul class="gotchas">
+        <li>Reproduce a failure in one terminal with <code>tail -f</code> running in another. The log line that
+          appears <b>as</b> you trigger it is the one that matters.</li>
+        <li>Container equivalent: <code>docker logs &lt;name&gt;</code> and
+          <code>kubectl logs -f &lt;pod&gt;</code>. Same instinct, different noun.</li>
+      </ul>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap"><code>cat</code> on a 5000-line file <b>destroys your scrollback</b> and the answer with
+          it. <code>cat</code> is for files you already know are short; <code>less</code> is for everything else.</li>
+        <li class="trap"><b>Read the logs before you delete the thing.</b> <code>docker logs</code> then
+          <code>docker rm -f</code> &mdash; the other order removes the only evidence.</li>
+        <li><code>tail -f</code> silently stops producing output when the file is rotated out from under it.
+          <code>-F</code> reopens it.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> <code>man less</code> &rarr; "COMMANDS" · <code>man journalctl</code> &rarr; <code>--since</code></div>
+  </article>
+
+  <article class="card" id="quoting">
+    <header>
+      <h2>04 &mdash; Quoting and paste traps</h2>
+      <div class="badges"><span class="badge trap">TRAP</span><span class="badge">Cost me time</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Quoting, three levels</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Form</th><th>What still happens inside</th></tr>
+        <tr><td>no quotes</td><td>globbing (<code>*</code>), word splitting, variable expansion &mdash; everything</td></tr>
+        <tr><td><code>"double"</code></td><td><code>$VAR</code> and <code>$(cmd)</code> still expand;
+          globbing and splitting do not</td></tr>
+        <tr><td><code>'single'</code></td><td><b>nothing</b> &mdash; every character is literal</td></tr>
+      </table>
+      </div>
+      <ul class="gotchas">
+        <li>Rule of thumb: <b>single quotes unless you need a variable.</b> JSON policy documents and
+          JMESPath <code>--query</code> filters go in single quotes, always.</li>
+      </ul>
+
+      <h3>Four traps, with the error each one prints</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>What you pasted</th><th>What happened</th></tr>
+        <tr><td>a line containing <code>`backticks`</code> (a JS template literal)</td>
+            <td><code>syntax error near unexpected token</code> &mdash; backticks are
+            <b>command substitution</b>; bash tried to run the contents</td></tr>
+        <tr><td><code>"~/aws-lab"</code></td>
+            <td>created a directory literally named <code>~</code></td></tr>
+        <tr><td>a shell command into the <b>editor</b></td>
+            <td><code>cd ~/repo &amp;&amp; code file.tf</code> landed on line 53 of a Terraform file &rarr;
+            invalid HCL, <code>terraform validate</code> fails there</td></tr>
+        <tr><td><code>&lt;TASKID&gt;</code> left as-is</td>
+            <td>angle brackets are <b>redirection</b>; a placeholder is never meant to be typed</td></tr>
+      </table>
+      </div>
+
+      <h3>The habit that prevents all four</h3>
+      <ul class="gotchas">
+        <li><b>Every code block has exactly one target: the editor or the terminal.</b> Decide which before
+          pasting. Terminal is for <code>git</code>, <code>gh</code>, <code>terraform</code>,
+          <code>aws describe-*</code>. Files are authored in the editor.</li>
+        <li>Use <code>$(cmd)</code>, never backticks &mdash; it nests, and it's visually unmistakable.</li>
+        <li>After an editor paste, check the Source Control diff before committing. One stray line is invisible
+          until the pipeline goes red.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> <code>man bash</code> &rarr; "QUOTING" and "Command Substitution"</div>
+  </article>
+
+  <article class="card" id="scroll">
+    <header>
+      <h2>05 &mdash; Scroll, don't filter</h2>
+      <div class="badges"><span class="badge asked">ASKED</span></div>
+    </header>
+    <div class="body">
+
+      <h3>The split</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Context</th><th>Form</th><th>Why</th></tr>
+        <tr><td><b>Interactive</b> &mdash; you are about to read it</td><td>short command, scroll the output</td>
+            <td>you don't yet know which field matters; a filter hides the surprise</td></tr>
+        <tr><td><b>Automation</b> &mdash; a machine consumes it</td><td><code>--query</code> / <code>-o jsonpath</code> / <code>jq</code></td>
+            <td>it must produce <b>exactly one</b> value, deterministically</td></tr>
+      </table>
+      </div>
+
+      <h3>Same question, two contexts</h3>
+<pre><i># interactive: what is in this registry?</i>
+<b>aws ecr describe-images --repository-name ci-basics</b>
+
+<i># automation: give the pipeline one digest, and only one</i>
+<b>aws ecr describe-images --repository-name ci-basics \
+  --query 'sort_by(imageDetails[?imageTags], &amp;imagePushedAt)[-1].imageDigest' \
+  --output text</b></pre>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li>Writing a jq-grade filter to answer a question you are about to read yourself is a <b>tell</b>, not a
+          skill. Long output &rarr; pipe it to <code>less</code>, don't narrow it.</li>
+        <li class="trap">A filter that picks "the newest" is not deterministic if several records land in the same
+          second. Select by something <b>stable</b> (a tag) instead of by timestamp &mdash; otherwise the
+          pipeline deploys whichever record won the race.</li>
+        <li>For files, diffs and YAML indentation the right surface is the <b>editor</b>, not
+          <code>cat</code>. For a pull request, its checks and its logs, it's the <b>web UI</b>.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> jmespath.org/tutorial.html · <code>aws help</code> &rarr; "--query"</div>
+  </article>
+
+  <footer>
+    <p>Five cards &mdash; the shell half of the daily job, written from the traps that actually cost me time rather than from a tutorial. The git and <code>gh</code> commands live on their own page.</p>
+  </footer>
+
+  <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="cka.html">CKA cheat cards</a> &middot; <a href="cks.html">CKS cheat cards</a> &middot; <a href="aws.html">AWS cheat cards</a> &middot; <a href="terraform.html">Terraform cheat cards</a> &middot; <a href="cicd.html">CI/CD cheat cards</a> &middot; <a href="git.html">Git &amp; gh cheat cards</a> &middot; <a href="interview.html">DevOps interview bank</a></p>
+
+</div>
+</body>
+</html>
