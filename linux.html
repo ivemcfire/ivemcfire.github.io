@@ -211,10 +211,18 @@
   ul.gotchas li.trap { border-left-color: var(--money); }
   ul.gotchas li.trap code { color: var(--money); }
 </style>
+<style>
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .totop { display: inline-block; margin-top: 18px; padding: 3px 9px; font-size: 11px;
+           letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
+           color: var(--text-dim); border: 1px solid var(--text-dim); border-radius: 3px; }
+  .totop:hover { color: var(--accent); border-color: var(--accent); }
+</style>
 </head>
 <body>
 
-<div class="wrap">
+<div class="wrap" id="top">
 
   <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
 
@@ -280,6 +288,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> <code>man bash</code> &rarr; "Shell Builtin Commands" · <code>man ls</code></div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="find">
@@ -326,6 +335,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> <code>man find</code> &rarr; EXPRESSION · <code>man grep</code> &rarr; "-r, --recursive"</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="read">
@@ -370,6 +380,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> <code>man less</code> &rarr; "COMMANDS" · <code>man journalctl</code> &rarr; <code>--since</code></div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="quoting">
@@ -422,6 +433,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> <code>man bash</code> &rarr; "QUOTING" and "Command Substitution"</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="scroll">
@@ -463,6 +475,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> jmespath.org/tutorial.html · <code>aws help</code> &rarr; "--query"</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <footer>

@@ -211,10 +211,18 @@
   ul.gotchas li.trap { border-left-color: var(--money); }
   ul.gotchas li.trap code { color: var(--money); }
 </style>
+<style>
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .totop { display: inline-block; margin-top: 18px; padding: 3px 9px; font-size: 11px;
+           letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
+           color: var(--text-dim); border: 1px solid var(--text-dim); border-radius: 3px; }
+  .totop:hover { color: var(--accent); border-color: var(--accent); }
+</style>
 </head>
 <body>
 
-<div class="wrap">
+<div class="wrap" id="top">
 
   <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
 
@@ -280,6 +288,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.docker.com/get-started/docker-concepts &rarr; "Images" and "Containers"</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="dockerfile">
@@ -337,6 +346,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.docker.com/reference/dockerfile &middot; docs.docker.com/build/cache</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="run">
@@ -386,6 +396,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.docker.com/reference/cli/docker/container/run &middot; &hellip;/logs</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="buildx">
@@ -429,6 +440,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.docker.com/build/metadata/attestations &middot; docs.docker.com/build/ci/github-actions</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="registry">
@@ -476,6 +488,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECR &rarr; "Private registry authentication", "Lifecycle policies"</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
   <footer>
     <p>Five cards &mdash; local Docker, then the registry. The AWS side of ECR and ECS is on the

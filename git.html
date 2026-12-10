@@ -211,10 +211,18 @@
   ul.gotchas li.trap { border-left-color: var(--money); }
   ul.gotchas li.trap code { color: var(--money); }
 </style>
+<style>
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .totop { display: inline-block; margin-top: 18px; padding: 3px 9px; font-size: 11px;
+           letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
+           color: var(--text-dim); border: 1px solid var(--text-dim); border-radius: 3px; }
+  .totop:hover { color: var(--accent); border-color: var(--accent); }
+</style>
 </head>
 <body>
 
-<div class="wrap">
+<div class="wrap" id="top">
 
   <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
 
@@ -273,6 +281,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>git-diff</code>, <code>git-add</code> ("--patch")</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="undo">
@@ -319,6 +328,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>git-restore</code>, <code>git-revert</code>, <code>git-reflog</code></div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="branches">
@@ -357,6 +367,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>git-switch</code>, <code>git-pull</code> ("--ff-only")</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="gh">
@@ -399,6 +410,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> cli.github.com/manual &rarr; <code>gh pr</code>, <code>gh run</code></div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="never">
@@ -446,6 +458,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> git-scm.com/docs/gitignore · docs.github.com &rarr; "Removing sensitive data from a repository"</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <footer>

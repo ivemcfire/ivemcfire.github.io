@@ -221,11 +221,19 @@
   footer a { color: var(--accent); }
 </style>
 <meta name="description" content="Scan references for a small AWS lab account: bootstrap and guardrails, IAM, VPC and subnets, security groups, S3 and cost control.">
+<style>
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .totop { display: inline-block; margin-top: 18px; padding: 3px 9px; font-size: 11px;
+           letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
+           color: var(--text-dim); border: 1px solid var(--text-dim); border-radius: 3px; }
+  .totop:hover { color: var(--accent); border-color: var(--accent); }
+</style>
 </head>
 <body>
 
 
-<div class="wrap">
+<div class="wrap" id="top">
 
   <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
 
@@ -417,6 +425,7 @@
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/vpc/latest/userguide/ · docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="bootstrap">
@@ -460,6 +469,7 @@ aws iam list-mfa-devices</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> aws.amazon.com/free · awscli.amazonaws.com/v2/documentation/api/latest/reference/</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="iam">
@@ -523,6 +533,7 @@ aws sts assume-role --role-arn R --role-session-name test</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/service-authorization/latest/reference/ for actions per service · Console → IAM → Policies → Visual editor generates clean JSON.</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="vpc">
@@ -576,6 +587,7 @@ aws ec2 describe-route-tables --filters Name=vpc-id,Values=vpc-x</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/vpc/latest/userguide/ — "VPC with public and private subnets" is the reference topology.</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="sg">
@@ -620,6 +632,7 @@ aws ec2 describe-security-groups --group-ids sg-web \
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html · …/vpc-network-acls.html</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="s3">
@@ -664,6 +677,7 @@ aws s3api put-bucket-encryption --bucket b --server-side-encryption-configuratio
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonS3/latest/userguide/ — "Blocking public access" and "Bucket policy examples".</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="cost">
@@ -714,6 +728,7 @@ aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'</pr
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> Billing → Cost Explorer (us-east-1 only) · docs.aws.amazon.com/cost-management/latest/userguide/</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="ecr">
@@ -754,6 +769,7 @@ aws ecr delete-repository --repository-name X --force</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECR &rarr; Lifecycle policies · Pushing from CI is on the <a href="cicd.html">CI/CD cards</a>.</div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="ecs">
@@ -831,6 +847,7 @@ aws ecr delete-repository --repository-name X --force</pre>
         building it in Terraform in the first place.</p>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECS &rarr; Fargate · registry.terraform.io &rarr; <code>aws_ecs_service</code>, <code>aws_lb_target_group</code></div>
+    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <footer>
