@@ -222,18 +222,32 @@
 </style>
 <meta name="description" content="Scan references for GitHub Actions and CD: CI gates, branch protection, OIDC to AWS, build and push to ECR, Terraform plan on a pull request, gated apply, deploying by image digest, secrets, and rollback.">
 <style>
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  .totop { display: inline-block; margin-top: 18px; padding: 3px 9px; font-size: 11px;
-           letter-spacing: .05em; text-transform: uppercase; text-decoration: none;
-           color: var(--text-dim); border: 1px solid var(--text-dim); border-radius: 3px; }
-  .totop:hover { color: var(--accent); border-color: var(--accent); }
+  .back-to-top {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      width: 44px;
+      height: 44px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+  }
+  .back-to-top.visible { opacity: 1; }
+  .back-to-top:hover { background: #e55a2b; }
 </style>
 </head>
 <body>
 
 
-<div class="wrap" id="top">
+<div class="wrap">
 
   <div class="site-nav"><a href="index.html">&larr; IvalinLAB</a></div>
 
@@ -345,7 +359,6 @@ gh pr checks &lt;N&gt; --watch</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.github.com &rarr; Actions &rarr; Writing workflows &rarr; Workflow syntax</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="gate">
@@ -400,7 +413,6 @@ gh pr checks &lt;N&gt; --watch</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.github.com &rarr; Actions &rarr; Using workflows &rarr; Caching dependencies · Storing workflow artifacts</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="protection">
@@ -447,7 +459,6 @@ gh pr merge --admin                           <i># bypass. audited. a smell.</i>
         and is it recorded?" is the follow-up question.</p>
     </div>
     <div class="docs"><b>Docs:</b> docs.github.com &rarr; Repositories &rarr; Managing rulesets</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="oidc">
@@ -558,7 +569,6 @@ steps:
         <em>would</em> be a leak is a secret access key in that file, which is exactly what you no longer have.</p>
     </div>
     <div class="docs"><b>Docs:</b> docs.github.com &rarr; Actions &rarr; Security &rarr; OpenID Connect &rarr; Configuring AWS · github.com/aws-actions/configure-aws-credentials</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="push">
@@ -632,7 +642,6 @@ CMD ["node", "server.js"]</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> github.com/aws-actions/amazon-ecr-login · more ECR detail on the <a href="aws.html#ecr">AWS cards</a></div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="plan">
@@ -681,7 +690,6 @@ jobs:
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> github.com/hashicorp/setup-terraform · docs.github.com &rarr; <code>github-script</code></div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="apply">
@@ -723,7 +731,6 @@ gh api repos/ORG/REPO/actions/oidc/customization/sub</pre>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.github.com &rarr; using environments for deployment</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="digest">
@@ -775,7 +782,6 @@ image = "<b>${data.aws_ecr_repository.app.repository_url}@${var.image_digest}</b
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.docker.com &rarr; build-push-action outputs · docs.aws.amazon.com &rarr; ECR image manifests</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="secrets">
@@ -822,7 +828,6 @@ aws ssm put-parameter --name /app/prod/KEY --type SecureString --value V
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com &rarr; ECS specifying sensitive data</div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="rollback">
@@ -895,7 +900,6 @@ jobs:
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com &rarr; ECS deployment circuit breaker · registry.terraform.io &rarr; <code>aws_ecs_service</code></div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <article class="card" id="debug">
@@ -946,7 +950,6 @@ gh run list --limit 6             <i># PR runs show the PR TITLE, not the commit
         and naming the right one is most of the diagnosis.</p>
     </div>
     <div class="docs"><b>Docs:</b> cli.github.com/manual &rarr; <code>gh run</code> · docs.docker.com &rarr; <code>docker logs</code></div>
-    <a class="totop" href="#top">&uarr; Top</a>
   </article>
 
   <footer>
@@ -958,5 +961,18 @@ gh run list --limit 6             <i># PR runs show the PR TITLE, not the commit
   <p style="color:var(--text-dim);font-size:12.5px;border-top:1px solid var(--border);padding-top:20px">Related: <a href="cka.html">CKA cheat cards</a> &middot; <a href="cks.html">CKS cheat cards</a> &middot; <a href="aws.html">AWS cheat cards</a> &middot; <a href="terraform.html">Terraform cheat cards</a> &middot; <a href="docker.html">Docker cheat cards</a> &middot; <a href="linux.html">Linux cheat cards</a> &middot; <a href="git.html">Git &amp; gh cheat cards</a> &middot; <a href="interview.html">DevOps interview bank</a></p>
 
 </div>
+<button
+  class="back-to-top"
+  onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+  title="Back to top"
+>
+  &uarr;
+</button>
+<script>
+  const btn = document.querySelector(".back-to-top");
+  window.addEventListener("scroll", () => {
+    btn.classList.toggle("visible", window.scrollY > 400);
+  });
+</script>
 </body>
 </html>
