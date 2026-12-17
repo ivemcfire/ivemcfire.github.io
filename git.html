@@ -248,20 +248,83 @@
   <div class="rule">
     <b>ASKED</b> &mdash; the interview question this card answers.
     <span class="m">TRAP</span> &mdash; something that has actually bitten me, with the error it produces.
-    Five cards: the commit loop, undo, branches and remotes, the <code>gh</code> pipeline loop, and what never gets committed.
+    Six cards: the four places, the commit loop, undo, branches and remotes, the <code>gh</code> pipeline loop,
+    and what never gets committed.
   </div>
 
   <nav class="index" aria-label="Cards">
-    <a href="#daily">01 &mdash; The daily loop</a>
-    <a href="#undo">02 &mdash; Undo</a>
-    <a href="#branches">03 &mdash; Branches and remotes</a>
-    <a href="#gh">04 &mdash; gh: the pipeline loop</a>
-    <a href="#never">05 &mdash; Never commit this</a>
+    <a href="#model">01 &mdash; The four places</a>
+    <a href="#daily">02 &mdash; The daily loop</a>
+    <a href="#undo">03 &mdash; Undo</a>
+    <a href="#branches">04 &mdash; Branches and remotes</a>
+    <a href="#gh">05 &mdash; gh: the pipeline loop</a>
+    <a href="#never">06 &mdash; Never commit this</a>
   </nav>
+
+  <article class="card" id="model">
+    <header>
+      <h2>01 &mdash; The four places</h2>
+      <div class="badges"><span class="badge">Read this first</span></div>
+    </header>
+    <div class="body">
+
+      <h3>Not commands &mdash; places. Every git command is a move between two of them.</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>#</th><th>Place</th><th>What it actually is</th></tr>
+        <tr><td>1</td><td><b>Working tree</b></td><td>the real files you edit &mdash; what VS Code shows you</td></tr>
+        <tr><td>2</td><td><b>Staged</b> (the index)</td><td>a holding pen: what you marked to go into the next snapshot</td></tr>
+        <tr><td>3</td><td><b>Local history</b></td><td>the chain of snapshots. A <i>branch</i> is a sticky note pointing at one</td></tr>
+        <tr><td>4</td><td><b>origin</b></td><td>GitHub's copy of that chain</td></tr>
+      </table>
+      </div>
+
+      <h3>The moves</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Command</th><th>Move</th></tr>
+        <tr><td><code>git add -A</code></td><td>1 &rarr; 2</td></tr>
+        <tr><td><code>git restore &lt;file&gt;</code></td><td>2 &rarr; 1 &mdash; <b>overwrites your edit</b></td></tr>
+        <tr><td><code>git restore --staged &lt;file&gt;</code></td><td>un-mark: out of 2, tree untouched</td></tr>
+        <tr><td><code>git commit -m</code></td><td>2 &rarr; 3</td></tr>
+        <tr><td><code>git push</code></td><td>3 &rarr; 4</td></tr>
+        <tr><td><code>git pull --ff-only</code></td><td>4 &rarr; 3, and updates 1</td></tr>
+        <tr><td><code>git reset HEAD~1</code></td><td>moves the <b>sticky note</b> back one snapshot</td></tr>
+        <tr><td><code>git switch &lt;b&gt;</code></td><td>moves the sticky note <b>and rewrites the tree to match</b></td></tr>
+        <tr><td><code>git stash</code> / <code>pop</code></td><td>1+2 &rarr; a side pocket, and back</td></tr>
+        <tr><td><code>git status</code></td><td>tells you what is sitting in 1 and 2</td></tr>
+        <tr><td><code>git diff</code> / <code>--staged</code></td><td>1 vs 2 / 2 vs 3</td></tr>
+      </table>
+      </div>
+
+      <h3>The two words that wreck everything</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>Word</th><th>Decoder</th></tr>
+        <tr><td><b>HEAD</b></td><td>the snapshot you are standing on</td></tr>
+        <tr><td><b>branch</b></td><td>a sticky note that steps forward every time you commit</td></tr>
+      </table>
+      </div>
+
+      <h3>Gotchas</h3>
+      <ul class="gotchas">
+        <li class="trap">"Discard my unstaged edit" is <code>git restore &lt;file&gt;</code> &mdash;
+          <b>contents</b>, place 2 &rarr; 1. <code>git reset HEAD~1</code> moves <b>history</b> and is the
+          wrong tool for it. Reaching for <code>reset</code> first is reaching for the destructive one.</li>
+        <li class="trap">After a <b>squash</b> merge, the branch's commits are not ancestors of
+          <code>main</code>. A new branch cut off the old one replays the merged diff. Always:
+          <code>git switch main</code> &rarr; <code>git pull --ff-only</code> &rarr;
+          <code>git switch -c &lt;new&gt;</code>.</li>
+        <li>Any instruction that says "it works" without naming the <b>from &rarr; to</b> is a bad instruction.
+          Name the two places first, then pick the command.</li>
+      </ul>
+    </div>
+    <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>gitglossary</code> ("index", "HEAD") &middot; <code>git-restore</code></div>
+  </article>
 
   <article class="card" id="daily">
     <header>
-      <h2>01 &mdash; The daily loop</h2>
+      <h2>02 &mdash; The daily loop</h2>
       <div class="badges"><span class="badge">Every session</span></div>
     </header>
     <div class="body">
@@ -299,7 +362,7 @@
 
   <article class="card" id="undo">
     <header>
-      <h2>02 &mdash; Undo</h2>
+      <h2>03 &mdash; Undo</h2>
       <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
     </header>
     <div class="body">
@@ -345,7 +408,7 @@
 
   <article class="card" id="branches">
     <header>
-      <h2>03 &mdash; Branches and remotes</h2>
+      <h2>04 &mdash; Branches and remotes</h2>
       <div class="badges"><span class="badge trap">TRAP</span></div>
     </header>
     <div class="body">
@@ -383,7 +446,7 @@
 
   <article class="card" id="gh">
     <header>
-      <h2>04 &mdash; gh: the pipeline loop</h2>
+      <h2>05 &mdash; gh: the pipeline loop</h2>
       <div class="badges"><span class="badge">Daily</span></div>
     </header>
     <div class="body">
@@ -425,7 +488,7 @@
 
   <article class="card" id="never">
     <header>
-      <h2>05 &mdash; Never commit this</h2>
+      <h2>06 &mdash; Never commit this</h2>
       <div class="badges"><span class="badge asked">ASKED</span><span class="badge trap">TRAP</span></div>
     </header>
     <div class="body">

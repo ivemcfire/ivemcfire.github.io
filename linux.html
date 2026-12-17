@@ -327,7 +327,8 @@
 <b>grep -rn 'retention_in_days' .</b>      <i># by content, with file:line</i>
 <b>grep -rn --include='*.yml' 'OIDC' .</b> <i># by content, one file type</i>
 <b>grep -ril 'password' .</b>              <i># case-insensitive, filenames only</i>
-<b>grep -c 'ERROR' app.log</b>             <i># just the count</i></pre>
+<b>grep -c 'ERROR' app.log</b>             <i># just the count</i>
+<b>git grep -n 'home_cidr'</b>            <i># by content, TRACKED files only - in a repo, this one</i></pre>
 
       <h3>Use case</h3>
       <ul class="gotchas">
@@ -345,6 +346,13 @@
           <b>directory</b> &mdash; the trailing <code>.</code> is not optional.</li>
         <li><code>grep -rn</code> walks into <code>.git/</code> and <code>node_modules/</code> too.
           <code>--include</code> or <code>--exclude-dir</code> when the noise drowns the answer.</li>
+        <li><code>git grep -n</code> searches only what git <b>tracks</b>. That is why it skips
+          <code>.git/</code>, <code>node_modules/</code> and <code>.terraform/</code> for free and is the
+          faster answer inside a repo.</li>
+        <li class="trap">Same reason, inverted: <code>git grep</code> says <b>not found</b> for a string that
+          really is there, if the file is untracked or ignored &mdash; an uncommitted
+          <code>*.tfvars</code>, anything under <code>.terraform/</code>. "Not in the repo" and
+          "not in a tracked file" are different answers.</li>
       </ul>
     </div>
     <div class="docs"><b>Docs:</b> <code>man find</code> &rarr; EXPRESSION · <code>man grep</code> &rarr; "-r, --recursive"</div>
@@ -367,6 +375,8 @@
         <tr><td><code>tail -F file</code></td><td>follow live <b>and survive rotation</b></td></tr>
         <tr><td><code>less file</code></td><td>page it: <code>/word</code> search, <code>n</code> next,
           <code>G</code> end, <code>g</code> top, <code>q</code> quit</td></tr>
+        <tr><td><code>less -i +/error file</code></td><td>opens <b>already sitting on</b> the first match:
+          <code>+/</code> runs a search on open, <code>-i</code> makes it case-insensitive</td></tr>
         <tr><td><code>wc -l file</code></td><td>how big is this before I open it</td></tr>
         <tr><td><code>journalctl -u svc -f</code></td><td>follow one systemd unit</td></tr>
         <tr><td><code>journalctl -t tag --since '1 hour ago'</code></td><td>by syslog tag, time-bounded</td></tr>
