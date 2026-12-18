@@ -268,58 +268,91 @@
     </header>
     <div class="body">
 
-      <h3>Not commands &mdash; places. Every git command is a move between two of them.</h3>
+      <h3>Your work sits in one of four places. Every command moves it between two of them.</h3>
       <div class="scroll">
       <table>
-        <tr><th>#</th><th>Place</th><th>What it actually is</th></tr>
-        <tr><td>1</td><td><b>Working tree</b></td><td>the real files you edit &mdash; what VS Code shows you</td></tr>
-        <tr><td>2</td><td><b>Staged</b> (the index)</td><td>a holding pen: what you marked to go into the next snapshot</td></tr>
-        <tr><td>3</td><td><b>Local history</b></td><td>the chain of snapshots. A <i>branch</i> is a sticky note pointing at one</td></tr>
-        <tr><td>4</td><td><b>origin</b></td><td>GitHub's copy of that chain</td></tr>
+        <tr><th>#</th><th>Place</th><th>What is actually stored there</th></tr>
+        <tr><td>1</td><td><b>Working tree</b></td>
+            <td>The files on disk right now, as the editor shows them. Saving a file in VS Code changes
+            this and nothing else &mdash; git has not been told about it yet.</td></tr>
+        <tr><td>2</td><td><b>Staged</b> (also called the index)</td>
+            <td>A list of changes you have marked to go into the next commit, <b>plus a copy of them as
+            they looked when you ran <code>git add</code></b>. Edit the file again afterwards and the
+            staged copy does not update.</td></tr>
+        <tr><td>3</td><td><b>Local history</b></td>
+            <td>The commits stored in the <code>.git</code> folder on your machine. Each commit is a
+            complete snapshot of every tracked file, not a diff. A branch is a name that records which
+            commit is the latest one.</td></tr>
+        <tr><td>4</td><td><b>origin</b></td>
+            <td>GitHub's copy of that commit history. Nothing you commit locally exists there until you
+            push, and nothing anyone else pushes reaches you until you pull.</td></tr>
       </table>
       </div>
 
       <h3>The moves</h3>
       <div class="scroll">
       <table>
-        <tr><th>Command</th><th>Move</th></tr>
-        <tr><td><code>git add -A</code></td><td>1 &rarr; 2</td></tr>
-        <tr><td><code>git restore &lt;file&gt;</code></td><td>2 &rarr; 1 &mdash; <b>overwrites your edit</b></td></tr>
-        <tr><td><code>git restore --staged &lt;file&gt;</code></td><td>un-mark: out of 2, tree untouched</td></tr>
-        <tr><td><code>git commit -m</code></td><td>2 &rarr; 3</td></tr>
-        <tr><td><code>git push</code></td><td>3 &rarr; 4</td></tr>
-        <tr><td><code>git pull --ff-only</code></td><td>4 &rarr; 3, and updates 1</td></tr>
-        <tr><td><code>git reset HEAD~1</code></td><td>moves the <b>sticky note</b> back one snapshot</td></tr>
-        <tr><td><code>git switch &lt;b&gt;</code></td><td>moves the sticky note <b>and rewrites the tree to match</b></td></tr>
-        <tr><td><code>git stash</code> / <code>pop</code></td><td>1+2 &rarr; a side pocket, and back</td></tr>
-        <tr><td><code>git status</code></td><td>tells you what is sitting in 1 and 2</td></tr>
-        <tr><td><code>git diff</code> / <code>--staged</code></td><td>1 vs 2 / 2 vs 3</td></tr>
+        <tr><th>Command</th><th>From &rarr; to</th><th>What it does</th></tr>
+        <tr><td><code>git add -A</code></td><td>1 &rarr; 2</td>
+            <td>Marks every changed file to go into the next commit.</td></tr>
+        <tr><td><code>git restore &lt;file&gt;</code></td><td>2 &rarr; 1</td>
+            <td>Overwrites the file on disk with the last committed version. <b>Edits you made to that
+            file are gone</b> &mdash; there is no undo.</td></tr>
+        <tr><td><code>git restore --staged &lt;file&gt;</code></td><td>out of 2</td>
+            <td>Takes the file off the list for the next commit. The file on disk is untouched.</td></tr>
+        <tr><td><code>git commit -m "msg"</code></td><td>2 &rarr; 3</td>
+            <td>Writes everything staged into a new commit and points the current branch at it.</td></tr>
+        <tr><td><code>git push</code></td><td>3 &rarr; 4</td>
+            <td>Uploads the commits GitHub does not have yet.</td></tr>
+        <tr><td><code>git pull --ff-only</code></td><td>4 &rarr; 3</td>
+            <td>Downloads new commits and moves your branch to the newest one, updating the files on disk.
+            Refuses to run if your branch has commits of its own, so no merge commit can appear by
+            surprise.</td></tr>
+        <tr><td><code>git reset HEAD~1</code></td><td>within 3</td>
+            <td>Points the branch at the previous commit. Files on disk are <b>not</b> changed, so the
+            undone commit's work reappears as uncommitted edits.</td></tr>
+        <tr><td><code>git switch &lt;branch&gt;</code></td><td>within 3, rewrites 1</td>
+            <td>Moves to another branch and replaces the files on disk with that branch's versions.</td></tr>
+        <tr><td><code>git stash</code> / <code>git stash pop</code></td><td>1+2 &rarr; stored, and back</td>
+            <td>Sets uncommitted changes aside and returns the files to their committed state;
+            <code>pop</code> reapplies them.</td></tr>
+        <tr><td><code>git status</code></td><td>reads 1 and 2</td>
+            <td>Lists which files differ from the last commit, and which of those are staged.</td></tr>
+        <tr><td><code>git diff</code> / <code>--staged</code></td><td>1 vs 2 / 2 vs 3</td>
+            <td>Shows the changed lines themselves: unstaged changes, or what the commit will contain.</td></tr>
       </table>
       </div>
 
-      <h3>The two words that wreck everything</h3>
+      <h3>Two words that appear in every error message</h3>
       <div class="scroll">
       <table>
-        <tr><th>Word</th><th>Decoder</th></tr>
-        <tr><td><b>HEAD</b></td><td>the snapshot you are standing on</td></tr>
-        <tr><td><b>branch</b></td><td>a sticky note that steps forward every time you commit</td></tr>
+        <tr><th>Word</th><th>What it means</th></tr>
+        <tr><td><b>HEAD</b></td>
+            <td>The commit you currently have checked out. <code>HEAD~1</code> is the one before it.</td></tr>
+        <tr><td><b>branch</b></td>
+            <td>A name pointing at one commit. Committing moves that name forward to the new commit;
+            everything else in history stays where it is.</td></tr>
       </table>
       </div>
 
       <h3>Gotchas</h3>
       <ul class="gotchas">
-        <li class="trap">"Discard my unstaged edit" is <code>git restore &lt;file&gt;</code> &mdash;
-          <b>contents</b>, place 2 &rarr; 1. <code>git reset HEAD~1</code> moves <b>history</b> and is the
-          wrong tool for it. Reaching for <code>reset</code> first is reaching for the destructive one.</li>
-        <li class="trap">After a <b>squash</b> merge, the branch's commits are not ancestors of
-          <code>main</code>. A new branch cut off the old one replays the merged diff. Always:
+        <li class="trap">To throw away an unstaged edit, the command is
+          <code>git restore &lt;file&gt;</code>, which changes <b>file contents</b>.
+          <code>git reset HEAD~1</code> changes <b>which commit the branch points at</b> and leaves your
+          files alone &mdash; it does not undo an edit, and on a pushed branch it causes a diverged
+          branch you then have to force-push.</li>
+        <li class="trap">After a <b>squash merge</b>, GitHub replaced your branch's commits with one new
+          commit on <code>main</code>, so the originals are not part of <code>main</code>'s history.
+          Starting a new branch from the old one therefore brings the already-merged changes back into the
+          next pull request. Always return to <code>main</code> and pull first:
           <code>git switch main</code> &rarr; <code>git pull --ff-only</code> &rarr;
           <code>git switch -c &lt;new&gt;</code>.</li>
-        <li>Any instruction that says "it works" without naming the <b>from &rarr; to</b> is a bad instruction.
-          Name the two places first, then pick the command.</li>
+        <li>Before running anything that undoes work, say which of the four places you want to change.
+          Instructions that only say "this fixes it" are how the wrong one gets changed.</li>
       </ul>
     </div>
-    <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>gitglossary</code> ("index", "HEAD") &middot; <code>git-restore</code></div>
+    <div class="docs"><b>Docs:</b> git-scm.com/docs &rarr; <code>gitglossary</code> ("index", "HEAD") &middot; <code>git-restore</code> &middot; <code>git-reset</code></div>
   </article>
 
   <article class="card" id="daily">
