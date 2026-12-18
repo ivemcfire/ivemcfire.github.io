@@ -467,7 +467,7 @@
       <ul class="gotchas">
         <li>That password is a <b>12-hour token</b>, not a stored credential. It is why CI logs in on every run.</li>
         <li><code>ecr:GetAuthorizationToken</code> must be <code>Resource = "*"</code> &mdash; the operation acts
-          on the <b>registry</b>, not on a repository, so no repository ARN can authorise it. The resource you
+          on the <b>registry</b>, not on a repository, so no repository ARN (Amazon Resource Name, the unique id of one AWS thing) can authorise it. The resource you
           name has to match the thing the operation acts on.</li>
       </ul>
 
@@ -500,7 +500,7 @@
     <div class="docs"><b>Docs:</b> docs.aws.amazon.com/AmazonECR &rarr; "Private registry authentication", "Lifecycle policies"</div>
   </article>
   <footer>
-    <p>Five cards &mdash; local Docker, then the registry. The AWS side of ECR and ECS is on the
+    <p>Five cards &mdash; local Docker, then the registry. The AWS side &mdash; ECR (Elastic Container Registry) and ECS (Elastic Container Service) &mdash; is on the
       <a href="aws.html">AWS page</a>; the pipeline that builds and pushes for you is on the
       <a href="cicd.html">CI/CD page</a>.</p>
   </footer>

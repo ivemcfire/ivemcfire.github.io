@@ -436,7 +436,7 @@ config:  [0]=1a   [1]=1c            <i>&lt;- slid down</i>
 
       <h3>When to use which</h3>
       <ul class="gotchas">
-        <li><code>prevent_destroy</code> &rarr; the state bucket, prod RDS, the lock table.</li>
+        <li><code>prevent_destroy</code> &rarr; the state bucket, a production RDS (Relational Database Service) database, the lock table.</li>
         <li><code>ignore_changes</code> &rarr; an attribute <b>another system owns</b>: an autoscaler's
           <code>desired_capacity</code>, an image tag the pipeline sets, a tag stamped by AWS Backup.
           Not "stop bothering me".</li>
@@ -462,7 +462,7 @@ terraform apply -target=ADDR                      <i># ONE resource only</i></pr
       <h3><code>depends_on</code></h3>
       <p>Only for dependencies Terraform cannot see. <b>References are the graph</b> — writing
         <code>aws_vpc.lab.id</code> already creates the edge, which covers almost every case. Use
-        <code>depends_on</code> when the ordering is real but invisible: an IAM policy must exist before a
+        <code>depends_on</code> when the ordering is real but invisible: an IAM (Identity and Access Management) policy must exist before a
         service assumes the role; a bucket policy before an app writes.</p>
 <pre>depends_on = [aws_iam_role_policy.app]</pre>
     </div>

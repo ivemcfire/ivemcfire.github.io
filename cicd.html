@@ -265,6 +265,7 @@
   </div>
 
   <nav class="index" aria-label="Cards">
+    <a href="#glossary">Glossary</a>
     <a href="#basics">01 — Actions fundamentals</a>
     <a href="#gate">02 — The CI gate</a>
     <a href="#protection">03 — Branch protection</a>
@@ -277,6 +278,51 @@
     <a href="#rollback">10 — Rollback</a>
     <a href="#debug">11 — Debugging a red run</a>
   </nav>
+
+  <article class="card" id="glossary">
+    <header>
+      <h2>Glossary &mdash; the short forms used on this page</h2>
+      <div class="badges"><span class="badge">Read first</span></div>
+    </header>
+    <div class="body">
+      <div class="scroll">
+      <table>
+        <tr><th>Short</th><th>Full name</th><th>What it actually is</th></tr>
+        <tr><td><b>CI</b></td><td>Continuous Integration</td>
+            <td>Every push is built and tested automatically, so a broken change is found at the pull request instead of after the merge.</td></tr>
+        <tr><td><b>CD</b></td><td>Continuous Delivery / Deployment</td>
+            <td>The same pipeline also ships it. Delivery = ready to release at any time, usually behind an approval; deployment = released automatically.</td></tr>
+        <tr><td><b>PR</b></td><td>Pull Request</td>
+            <td>A request to merge one branch into another, and the page where the checks and the plan output are read.</td></tr>
+        <tr><td><b>SHA</b></td><td>Secure Hash Algorithm (here: a commit hash)</td>
+            <td>The 40-character id of one commit, e.g. <code>ba3184b…</code>. Used as the image tag so an image can be traced back to exactly one commit.</td></tr>
+        <tr><td><b>OIDC</b></td><td>OpenID Connect</td>
+            <td>Lets a workflow prove which repository, branch or environment it is running for. AWS trusts that proof and hands back temporary credentials, so no AWS keys are stored in GitHub at all.</td></tr>
+        <tr><td><b>JWT</b></td><td>JSON Web Token</td>
+            <td>The signed token carrying that proof. Its <code>sub</code> (subject) field is what an IAM trust policy pins, e.g. <code>repo:owner/name:ref:refs/heads/main</code>.</td></tr>
+        <tr><td><b>IAM</b></td><td>Identity and Access Management</td>
+            <td>AWS's permission system. A pipeline gets a <b>role</b> here, not a user, so its credentials are temporary.</td></tr>
+        <tr><td><b>ECR</b></td><td>Elastic Container Registry</td>
+            <td>AWS's private registry for container images. The build job pushes here; the deploy job references what it pushed.</td></tr>
+        <tr><td><b>ECS</b></td><td>Elastic Container Service</td>
+            <td>AWS's container scheduler, which runs the image as a <b>task</b> and keeps a <b>service</b> at the desired number of them.</td></tr>
+        <tr><td><b>digest</b></td><td>&mdash;</td>
+            <td><code>sha256:…</code>, the hash of the image contents. A tag can be moved to a different image; a digest cannot, which is why deploys pin the digest.</td></tr>
+        <tr><td><b>SSM</b></td><td>Systems Manager</td>
+            <td>Its <b>Parameter Store</b> holds configuration and secrets. A <code>SecureString</code> parameter is the cheap way to get a secret into a container.</td></tr>
+        <tr><td><b>KMS</b></td><td>Key Management Service</td>
+            <td>Holds the key a <code>SecureString</code> is encrypted with. Reading such a parameter needs permission on the parameter <b>and</b> on the key.</td></tr>
+        <tr><td><b>VPC</b></td><td>Virtual Private Cloud</td>
+            <td>The private network the deployed tasks run in. The pipeline never enters it; it only calls the AWS API from outside.</td></tr>
+        <tr><td><b>RDS</b></td><td>Relational Database Service</td>
+            <td>A managed database. It is state, so a pipeline creates it once and afterwards changes it carefully &mdash; it cannot be rebuilt on every deploy like a container can.</td></tr>
+        <tr><td><b>YAML</b></td><td>YAML Ain't Markup Language</td>
+            <td>The workflow file format. Indentation defines structure, so a wrong indent silently reparents a job into a step instead of raising an error.</td></tr>
+      </table>
+      </div>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.github.com/actions &rarr; "Understanding GitHub Actions"</div>
+  </article>
 
   <article class="card" id="basics">
     <header>

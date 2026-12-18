@@ -266,6 +266,7 @@
   </div>
 
   <nav class="index" aria-label="Cards">
+    <a href="#glossary">Glossary</a>
     <a href="#graph">00 &mdash; The object graph</a>
     <a href="#bootstrap">01 &mdash; Account bootstrap</a>
     <a href="#iam">02 &mdash; IAM</a>
@@ -276,6 +277,61 @@
     <a href="#ecr">07 &mdash; ECR</a>
     <a href="#ecs">08 &mdash; ECS Fargate &amp; ALB</a>
   </nav>
+
+  <article class="card" id="glossary">
+    <header>
+      <h2>Glossary &mdash; the short forms used on this page</h2>
+      <div class="badges"><span class="badge">Read first</span></div>
+    </header>
+    <div class="body">
+      <div class="scroll">
+      <table>
+        <tr><th>Short</th><th>Full name</th><th>What it actually is</th></tr>
+        <tr><td><b>IAM</b></td><td>Identity and Access Management</td>
+            <td>Who may do what. Every request to AWS is checked against it first, including requests AWS services make on your behalf.</td></tr>
+        <tr><td><b>ARN</b></td><td>Amazon Resource Name</td>
+            <td>The unique id of one thing, e.g. <code>arn:aws:s3:::my-bucket/file</code>. Policies name resources by ARN, which is how a permission gets scoped to one object instead of all of them.</td></tr>
+        <tr><td><b>STS</b></td><td>Security Token Service</td>
+            <td>The service that hands out temporary credentials when a role is assumed. The keys it returns start <code>ASIA</code> and expire, normally in an hour.</td></tr>
+        <tr><td><b>VPC</b></td><td>Virtual Private Cloud</td>
+            <td>Your own private network inside a region. Nothing you launch has an address until it is placed in one.</td></tr>
+        <tr><td><b>AZ</b></td><td>Availability Zone</td>
+            <td>One datacentre inside a region. Subnets live in exactly one AZ, which is why "two subnets in two AZs" keeps appearing as a requirement.</td></tr>
+        <tr><td><b>IGW</b></td><td>Internet Gateway</td>
+            <td>The VPC's door to the internet. Without a route pointing at it, a subnet is private no matter what else is configured.</td></tr>
+        <tr><td><b>SG</b></td><td>Security Group</td>
+            <td>A firewall attached to a resource, not to a subnet. Allow rules only, and it remembers connections it let out (stateful).</td></tr>
+        <tr><td><b>NACL</b></td><td>Network Access Control List</td>
+            <td>A firewall attached to a subnet. Allow <b>and</b> deny rules, numbered, first match wins, and it remembers nothing &mdash; so reply traffic needs its own rule.</td></tr>
+        <tr><td><b>S3</b></td><td>Simple Storage Service</td>
+            <td>Object storage. Buckets are global in name but stored in one region.</td></tr>
+        <tr><td><b>BPA</b></td><td>Block Public Access</td>
+            <td>An override on a bucket that refuses public access even if a policy grants it. On by default; leave it on.</td></tr>
+        <tr><td><b>EC2</b></td><td>Elastic Compute Cloud</td>
+            <td>Virtual machines. You get a shell and you patch it yourself.</td></tr>
+        <tr><td><b>IMDSv2</b></td><td>Instance Metadata Service version 2</td>
+            <td>The address an EC2 instance asks for its own identity and role credentials (<code>169.254.169.254</code>). Version 2 requires a token first, which is what stopped credentials being stolen through a server-side request bug.</td></tr>
+        <tr><td><b>ECR</b></td><td>Elastic Container Registry</td>
+            <td>Where your container images are stored. Private, per-region, and login tokens last 12 hours.</td></tr>
+        <tr><td><b>ECS</b></td><td>Elastic Container Service</td>
+            <td>AWS's own container scheduler. On <b>Fargate</b> there are no servers to manage: you describe a task, AWS runs it.</td></tr>
+        <tr><td><b>ALB</b></td><td>Application Load Balancer</td>
+            <td>Takes HTTP requests and forwards them to whichever registered targets are passing their health check. Billed per hour whether or not anyone uses it.</td></tr>
+        <tr><td><b>TG</b></td><td>Target Group</td>
+            <td>The list of things an ALB may send traffic to, plus the health check that decides which of them count.</td></tr>
+        <tr><td><b>SSM</b></td><td>Systems Manager</td>
+            <td>A collection of instance-management tools. Two matter here: <b>Parameter Store</b> for config and secrets, and <b>Session Manager</b> for a shell without SSH or an open port.</td></tr>
+        <tr><td><b>KMS</b></td><td>Key Management Service</td>
+            <td>Holds encryption keys and does the encrypting. A <code>SecureString</code> parameter or an encrypted disk is encrypted by a KMS key, and reading it needs permission on <b>both</b> the thing and the key.</td></tr>
+        <tr><td><b>RDS</b></td><td>Relational Database Service</td>
+            <td>AWS runs the database server (Postgres, MySQL and others). No shell, no OS access; you get an endpoint and settings.</td></tr>
+        <tr><td><b>OIDC</b></td><td>OpenID Connect</td>
+            <td>How GitHub Actions proves which repository and branch it is, so a workflow can assume a role with no stored AWS keys at all.</td></tr>
+      </table>
+      </div>
+    </div>
+    <div class="docs"><b>Docs:</b> docs.aws.amazon.com &rarr; each service's "What is&hellip;" page</div>
+  </article>
 
   <article class="card" id="graph">
     <header>
